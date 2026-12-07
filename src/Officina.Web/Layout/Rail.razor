@@ -1,0 +1,78 @@
+@inherits LocalizedComponent
+@inject IInsightService Insights
+@inject IActionService Actions
+
+<nav class="rail on-rail" aria-label="@L["nav.label"]">
+    <a class="rail__brand" href="" aria-label="Officina">
+        <span class="rail__cross" aria-hidden="true"><Icon Name="cross" Size="18" /></span>
+        <span class="rail__word">Officina</span>
+    </a>
+
+    <ul class="rail__list">
+        @foreach (var item in Items)
+        {
+            <li>
+                <NavLink class="rail__link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)" title="@L[item.Key]">
+                    <Icon Name="@item.Icon" Class="rail__icon" />
+                    <span class="rail__label">@L[item.Key]</span>
+                    @if (item.Source is { } src && _risk is not null && _risk.Amount(src) > 0)
+                    {
+                        <span class="rail__amount">
+                            <span class="mark mark--@src.ToString().ToLowerInvariant()" aria-hidden="true"></span>
+                            <span class="num">@L.Compact(_risk.Amount(src))</span>
+                        </span>
+                    }
+                </NavLink>
+            </li>
+        }
+    </ul>
+
+    <div class="rail__foot" title="@L["rail.scanner.hint"]">
+        <Icon Name="barcode" Size="18" />
+        <span class="rail__label">@L["rail.scanner"]</span>
+        <span class="rail__pulse" aria-hidden="true"></span>
+    </div>
+</nav>
+
+@code {
+    private sealed record NavItem(string Href, string Key, string Icon, RiskSource? Source);
+
+    private static readonly NavItem[] Items =
+    [
+        new("", "nav.today", "today", null),
+        new("peremptions", "nav.expiry", "expiry", RiskSource.Expiry),
+        new("stock-dormant", "nav.dormant", "dormant", RiskSource.Dormant),
+        new("commande", "nav.reorder", "reorder", null),
+        new("ventes", "nav.sales", "sales", null),
+        new("remboursements", "nav.claims", "claims", RiskSource.Claims),
+        new("grossistes", "nav.wholesalers", "wholesalers", null),
+    ];
+
+    private MoneyAtRisk? _risk;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Actions.Changed += OnActionsChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _risk = await Insights.GetMoneyAtRiskAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _risk = null; // the rail stays usable without amounts
+        }
+    }
+
+    private async void OnActionsChanged()
+    {
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    protected override void Dispose(bool disposing) => Actions.Changed -= OnActionsChanged;
+}

@@ -1,0 +1,141 @@
+.toasts {
+    position: fixed;
+    inset-block-end: var(--sp-5);
+    inset-inline-end: var(--sp-5);
+    z-index: 60;
+    pointer-events: none;
+}
+
+.toasts__stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--sp-2);
+}
+
+.toast {
+    position: relative;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    inline-size: min(440px, calc(100vw - 32px));
+    padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
+    padding-inline: var(--sp-4) var(--sp-2);
+    background: var(--ink);
+    color: var(--surface);
+    border-radius: var(--r-2);
+    box-shadow: var(--shadow-overlay);
+    overflow: hidden;
+    animation: toast-in var(--dur-3) var(--ease-out);
+}
+
+:root[data-theme="garde"] .toast {
+    background: var(--surface-3);
+    color: var(--ink);
+}
+
+.toast--error {
+    background: var(--danger);
+    color: #fff;
+}
+
+::deep .toast__icon {
+    flex: none;
+    color: var(--accent-tint-2);
+}
+
+:root[data-theme="garde"] ::deep .toast__icon {
+    color: var(--accent);
+}
+
+.toast--error ::deep .toast__icon {
+    color: #fff;
+}
+
+.toast__text {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    font-size: var(--fs-sm);
+}
+
+.toast__text strong {
+    font-weight: 640;
+}
+
+.toast__text span {
+    opacity: 0.82;
+}
+
+.toast__undo {
+    --_bg: transparent;
+    --_fg: currentColor;
+    --_bd: currentColor;
+    flex: none;
+    color: inherit;
+    background: transparent;
+}
+
+.toast__undo:hover {
+    background: rgb(255 255 255 / 0.12);
+    color: inherit;
+}
+
+.toast__close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    inline-size: 28px;
+    block-size: 28px;
+    border: 0;
+    border-radius: var(--r-1);
+    background: transparent;
+    color: inherit;
+    opacity: 0.7;
+    cursor: pointer;
+}
+
+.toast__close:hover {
+    opacity: 1;
+    background: rgb(255 255 255 / 0.12);
+}
+
+.toast__timer {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-end: 0;
+    block-size: 2px;
+    inline-size: 100%;
+    background: currentColor;
+    opacity: 0.35;
+    transform-origin: left center;
+    animation-name: toast-timer;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+}
+
+[dir="rtl"] .toast__timer {
+    transform-origin: right center;
+}
+
+.toast:hover .toast__timer,
+.toast:focus-within .toast__timer {
+    animation-play-state: paused;
+}
+
+@keyframes toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes toast-timer {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast { animation: none; }
+    .toast__timer { display: none; }
+}

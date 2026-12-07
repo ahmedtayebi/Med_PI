@@ -1,0 +1,39 @@
+@inherits LocalizedComponent
+@inject IClock Clock
+@inject CommandBarService CommandBar
+
+<header class="strip">
+    <div class="strip__id">
+        <span class="strip__pharmacy">@L["app.pharmacy"]</span>
+        <span class="chip chip--line strip__demo" title="@L["app.demo.long"]">@L["app.demo"]</span>
+    </div>
+
+    <div class="strip__date">
+        <time datetime="@Clock.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">@L.DateLong(Clock.Today)</time>
+        <span class="strip__duty"><Icon Name="cross" Size="14" />@L["strip.duty"]</span>
+    </div>
+
+    <button type="button" class="strip__search" @onclick="() => CommandBar.Open()" aria-keyshortcuts="Control+K">
+        <Icon Name="search" Size="16" />
+        <span class="strip__search-text">@L["strip.search"]</span>
+        <span class="strip__keys"><kbd>Ctrl</kbd><kbd>K</kbd></span>
+    </button>
+
+    <div class="strip__tools">
+        <button type="button" class="strip__tool" @onclick="ToggleLang" aria-label="@L["strip.lang.aria"]" lang="@(Ui.Lang == Lang.Fr ? "ar" : "fr")">
+            <Icon Name="globe" Size="16" />
+            <span>@L["strip.lang"]</span>
+        </button>
+        <button type="button" class="strip__tool strip__garde" role="switch" aria-checked="@(Ui.Theme == Theme.Garde ? "true" : "false")"
+                @onclick="ToggleTheme" aria-label="@L["strip.garde.aria"]">
+            <Icon Name="@(Ui.Theme == Theme.Garde ? "moon" : "sun")" Size="16" />
+            <span>@L["strip.garde"]</span>
+            <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+        </button>
+    </div>
+</header>
+
+@code {
+    private void ToggleLang() => Ui.SetLang(Ui.Lang == Lang.Fr ? Lang.Ar : Lang.Fr);
+    private void ToggleTheme() => Ui.SetTheme(Ui.Theme == Theme.Garde ? Theme.Jour : Theme.Garde);
+}

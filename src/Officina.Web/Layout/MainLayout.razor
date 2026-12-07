@@ -1,0 +1,93 @@
+@inherits LayoutComponentBase
+@implements IAsyncDisposable
+@inject UiState Ui
+@inject Loc L
+@inject BrowserInterop Browser
+@inject CommandBarService CommandBar
+@inject DrawerService Drawer
+@inject ToastService Toasts
+@inject IInventoryService Inventory
+
+<a class="skip-link" href="#main" @onclick:preventDefault @onclick="SkipToMain">@L["app.skip"]</a>
+
+<div class="shell">
+    <Rail />
+    <div class="shell__main">
+        <TopStrip />
+        <main id="main" tabindex="-1" @ref="_main">
+            @Body
+        </main>
+    </div>
+</div>
+
+<ProductDrawer />
+<CommandBar />
+<ToastHost />
+
+@code {
+    private DotNetObjectReference<MainLayout>? _bridge;
+    private ElementReference _main;
+
+    protected override void OnInitialized() => Ui.Changed += OnUiChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var prefs = await Browser.ReadPrefsAsync();
+        Ui.Restore(prefs.ElementAtOrDefault(0), prefs.ElementAtOrDefault(1));
+        _bridge = DotNetObjectReference.Create(this);
+        await Browser.InitAsync(_bridge);
+    }
+
+    private async void OnUiChanged()
+    {
+        await Browser.ApplyDocumentAsync(Ui.LangCode, Ui.Dir, Ui.ThemeCode);
+        await Browser.SavePrefAsync("lang", Ui.Lang == Lang.Ar ? "ar" : "fr");
+        await Browser.SavePrefAsync("theme", Ui.ThemeCode);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private Task SkipToMain() => Browser.FocusAsync(_main).AsTask();
+
+    [JSInvokable]
+    public void OnCommandBar()
+    {
+        if (CommandBar.IsOpen)
+        {
+            CommandBar.Close();
+        }
+        else
+        {
+            CommandBar.Open();
+        }
+    }
+
+    [JSInvokable]
+    public Task OnUndo() => Toasts.UndoLatestAsync();
+
+    /// <summary>A barcode scanner typed a code then Enter: open the product sheet, wherever we are.</summary>
+    [JSInvokable]
+    public async Task OnScan(string code)
+    {
+        var product = await Inventory.FindByBarcodeAsync(code);
+        if (product is null)
+        {
+            Toasts.Show(L.F("drw.notFound", code), isError: true);
+            return;
+        }
+
+        CommandBar.Close();
+        Drawer.Open(product.Id, fromScan: true);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        Ui.Changed -= OnUiChanged;
+        _bridge?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

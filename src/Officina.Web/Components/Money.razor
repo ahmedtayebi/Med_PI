@@ -1,0 +1,27 @@
+@* The only way an amount renders. Five sizes, tabular, unit set smaller. *@
+@implements IDisposable
+@inject UiState Ui
+
+<span class="money money--@SizeClass @Class" @attributes="Attrs"><span class="money__n">@Format.DinarsNumber(Value)</span><span class="money__u">@Format.CurrencyUnit(Ui.Lang)</span></span>
+
+@code {
+    public enum MoneySize { Xs, Sm, Md, Lg, Display }
+
+    [Parameter, EditorRequired] public decimal Value { get; set; }
+    [Parameter] public MoneySize Size { get; set; } = MoneySize.Sm;
+    [Parameter] public string? Class { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Attrs { get; set; }
+
+    private string SizeClass => Size switch
+    {
+        MoneySize.Xs => "xs",
+        MoneySize.Md => "md",
+        MoneySize.Lg => "lg",
+        MoneySize.Display => "display",
+        _ => "sm",
+    };
+
+    protected override void OnInitialized() => Ui.Changed += Refresh;
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Ui.Changed -= Refresh;
+}

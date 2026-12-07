@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Officina.Core/Officina.Core.csproj" />
+    <Project Path="src/Officina.Web/Officina.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Officina.Core.Tests/Officina.Core.Tests.csproj" />
+    <Project Path="tests/Officina.Web.Tests/Officina.Web.Tests.csproj" />
+  </Folder>
+</Solution>

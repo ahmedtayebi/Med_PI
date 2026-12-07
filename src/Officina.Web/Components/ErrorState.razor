@@ -1,0 +1,11 @@
+@inherits LocalizedComponent
+
+<div class="state state--error" role="alert">
+    <h3>@L["state.error.title"]</h3>
+    <p>@L["state.error.body"]</p>
+    <button type="button" class="btn btn--primary" @onclick="OnRetry">@L["state.retry"]</button>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnRetry { get; set; }
+}

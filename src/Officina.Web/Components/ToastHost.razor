@@ -1,0 +1,106 @@
+@inherits LocalizedComponent
+@inject ToastService Toasts
+
+<section class="toasts" aria-label="@L["toast.region"]">
+    <div role="status" aria-live="polite" aria-atomic="false" class="toasts__stack">
+        @foreach (var t in Toasts.Items)
+        {
+            <div @key="t.Id" class="toast @(t.IsError ? "toast--error" : null)"
+                 @onmouseenter="() => Hold(t.Id)" @onmouseleave="() => Release(t)" @onfocusin="() => Hold(t.Id)" @onfocusout="() => Release(t)">
+                <Icon Name="@(t.IsError ? "alert" : "check")" Size="18" Class="toast__icon" />
+                <div class="toast__text">
+                    <strong>@t.Message</strong>
+                    @if (t.Detail is not null)
+                    {
+                        <span>@t.Detail</span>
+                    }
+                </div>
+                @if (t.Undo is not null)
+                {
+                    <button type="button" class="btn toast__undo" @onclick="() => UndoAsync(t)" aria-keyshortcuts="Control+Z">
+                        <Icon Name="undo" Class="flip-rtl" />@L["toast.undo"]
+                    </button>
+                }
+                <button type="button" class="toast__close" @onclick="() => Toasts.Dismiss(t.Id)" aria-label="@L["toast.dismiss"]">
+                    <Icon Name="close" Size="16" />
+                </button>
+                <span class="toast__timer" style="animation-duration: @(Lifetime(t))ms" aria-hidden="true"></span>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private readonly Dictionary<int, CancellationTokenSource> _timers = [];
+    private readonly HashSet<int> _held = [];
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Toasts.Changed += OnToastsChanged;
+    }
+
+    private static int Lifetime(Toast t) => t.Undo is not null ? 7000 : 4000;
+
+    private void OnToastsChanged()
+    {
+        foreach (var t in Toasts.Items.Where(t => !_timers.ContainsKey(t.Id)))
+        {
+            Schedule(t);
+        }
+
+        foreach (var id in _timers.Keys.Where(id => Toasts.Items.All(t => t.Id != id)).ToList())
+        {
+            _timers[id].Cancel();
+            _timers[id].Dispose();
+            _timers.Remove(id);
+        }
+
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Schedule(Toast t)
+    {
+        var cts = new CancellationTokenSource();
+        _timers[t.Id] = cts;
+        _ = Task.Delay(Lifetime(t), cts.Token).ContinueWith(task =>
+        {
+            if (!task.IsCanceled && !_held.Contains(t.Id))
+            {
+                InvokeAsync(() => Toasts.Dismiss(t.Id));
+            }
+        }, TaskScheduler.Default);
+    }
+
+    // Hovering or focusing a toast pauses it, so the undo stays reachable.
+    private void Hold(int id) => _held.Add(id);
+
+    private void Release(Toast t)
+    {
+        if (_held.Remove(t.Id) && _timers.Remove(t.Id, out var cts))
+        {
+            cts.Cancel();
+            cts.Dispose();
+            Schedule(t);
+        }
+    }
+
+    private async Task UndoAsync(Toast t)
+    {
+        Toasts.Dismiss(t.Id);
+        if (t.Undo is not null)
+        {
+            await t.Undo();
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        Toasts.Changed -= OnToastsChanged;
+        foreach (var cts in _timers.Values)
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+    }
+}

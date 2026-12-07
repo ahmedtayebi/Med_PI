@@ -1,0 +1,12 @@
+@page "/not-found"
+@inherits LocalizedComponent
+
+<PageTitle>404 · Officina</PageTitle>
+
+<div class="page">
+    <div class="state">
+        <h1 tabindex="-1">@(Ui.Lang == Lang.Ar ? "هذه الصفحة غير موجودة" : "Cette page n'existe pas")</h1>
+        <p>@(Ui.Lang == Lang.Ar ? "ربما تغيّر الرابط. عد إلى مهام اليوم." : "Le lien a peut-être changé. Revenez aux actions du jour.")</p>
+        <a class="btn btn--primary" href="">@L["nav.today"]</a>
+    </div>
+</div>

@@ -1,0 +1,11 @@
+@* Fixed furniture for a product, everywhere: name, pack, optional code. *@
+<span class="lockup @Class">
+    <span class="lockup__name" title="@Product.Name">@Product.Name</span>
+    <span class="lockup__pack">@Product.Pack@if (ShowCode) {<text> · </text><span class="lockup__code">@Product.Barcode</span>}</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public Product Product { get; set; } = default!;
+    [Parameter] public bool ShowCode { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

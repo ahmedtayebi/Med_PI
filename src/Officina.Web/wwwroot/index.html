@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr-DZ" dir="ltr" data-theme="jour">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0D3A2D" />
+    <meta name="description" content="Officina : où la pharmacie perd de l'argent, et quoi faire aujourd'hui. Démonstration, données fictives." />
+    <title>Officina</title>
+    <base href="/" />
+    <script>
+        // Apply saved language and theme before first paint (no flash of the wrong theme or direction).
+        (function () {
+            try {
+                var p = JSON.parse(localStorage.getItem("officina.prefs") || "{}") || {};
+                var r = document.documentElement;
+                if (p.lang === "ar") { r.lang = "ar-DZ"; r.dir = "rtl"; }
+                if (p.theme === "garde") { r.dataset.theme = "garde"; }
+            } catch (e) { }
+        })();
+    </script>
+    <link rel="preload" href="fonts/NotoSans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="Officina.Web.styles.css" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+</head>
+
+<body>
+    <div id="app">
+        <div class="boot" role="status">
+            <div class="boot__rail"><span class="boot__brand">Officina</span></div>
+            <div class="boot__main">
+                <span class="sk boot__line" style="inline-size: 180px"></span>
+                <span class="sk boot__box"></span>
+                <span class="sk boot__line" style="inline-size: 260px"></span>
+                <span class="sk boot__row"></span>
+                <span class="sk boot__row"></span>
+                <span class="sk boot__row"></span>
+                <span class="sr-only">Chargement…</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui" role="alert">
+        Une erreur inattendue s'est produite.
+        <a href="" class="reload">Recharger</a>
+        <span class="dismiss" aria-label="Fermer">×</span>
+    </div>
+
+    <style>
+        .boot { display: flex; min-block-size: 100vh; }
+        .boot__rail { inline-size: var(--rail-w); background: var(--rail); padding: 18px 20px; flex: none; }
+        .boot__brand { color: var(--rail-ink); font-family: var(--font); font-weight: 700; font-stretch: 75%; font-size: 22px; letter-spacing: -0.01em; }
+        .boot__main { flex: 1; padding: 76px var(--gutter); display: flex; flex-direction: column; gap: 16px; max-inline-size: 1200px; }
+        .boot__line { block-size: 16px; }
+        .boot__box { block-size: 170px; }
+        .boot__row { block-size: 52px; }
+        @media (max-width: 1279px) { .boot__brand { font-size: 0; } }
+    </style>
+    <script src="js/officina.js"></script>
+    <script src="_framework/blazor.webassembly.js"></script>
+</body>
+
+</html>

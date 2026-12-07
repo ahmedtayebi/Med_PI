@@ -1,0 +1,207 @@
+/* Officina design tokens. Source of truth: DESIGN.md.
+   Hex values on purpose: older counter PCs may run browsers without OKLCH. */
+
+@font-face {
+  font-family: "Officina Sans";
+  src: url("../fonts/NotoSans-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62.5% 100%;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Officina Sans";
+  src: url("../fonts/NotoSans-latin-ext.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62.5% 100%;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Officina Sans";
+  src: url("../fonts/NotoSansArabic-arabic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62.5% 100%;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+
+:root {
+  /* ---------- colour: Jour ---------- */
+  --ground: #F3F5F4;
+  --surface: #FFFFFF;
+  --surface-2: #F7F8F7;
+  --surface-3: #EEF1EF;
+  --rail: #0D3A2D;
+  --rail-ink: #E8F1EC;
+  --rail-ink-2: #A7C2B5;
+  --rail-active: #165443;
+  --rail-rule: #1F4D3E;
+  --ink: #141A17;
+  --ink-2: #4B5752;
+  --ink-3: #66716C;
+  --rule: #DCE1DE;
+  --rule-2: #C5CCC8;
+  --rule-strong: #141A17;
+  --accent: #0B6B4F;
+  --accent-hover: #08573F;
+  --accent-press: #064530;
+  --accent-ink: #FFFFFF;
+  --accent-tint: #E4F1EB;
+  --accent-tint-2: #CFE6DA;
+  --src-expiry: #B3361C;
+  --src-dormant: #8F5E00;
+  --src-claims: #2D5C9A;
+  --src-expiry-tint: #F7E4DF;
+  --src-dormant-tint: #F3EAD7;
+  --src-claims-tint: #E1E9F3;
+  --danger: #B42318;
+  --danger-tint: #FBE6E4;
+  --warning: #8A5A00;
+  --warning-tint: #F6ECD6;
+  --success: #0B6B4F;
+  --focus: #0B6B4F;
+  --focus-halo: rgb(11 107 79 / 0.18);
+  --selection: #CDE6DA;
+  --skeleton: #E9EDEB;
+  --skeleton-hi: #F4F6F5;
+  --scrim: rgb(13 26 21 / 0.38);
+  --shadow-overlay: 0 16px 40px -12px rgb(8 20 15 / 0.30), 0 2px 6px rgb(8 20 15 / 0.10);
+  --heat-0: #F4F6F5;
+  --heat-1: #D3E8DE;
+  --heat-2: #9FCDB6;
+  --heat-3: #5FA88A;
+  --heat-4: #2A7D5E;
+  --heat-5: #0D4D38;
+  /* Sales segments: one green family for medicines, slate for the rest. Never the risk-source hues. */
+  --ser-1: #0B6B4F;
+  --ser-2: #6FB597;
+  --ser-3: #3D4A45;
+  --ser-4: #A9B4AF;
+  color-scheme: light;
+
+  /* ---------- type ---------- */
+  --font: "Officina Sans", "Noto Sans", "Noto Sans Arabic", "Segoe UI", "Tahoma", system-ui, sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 1.75rem;
+  --fs-display: 4.5rem;
+  --lh-tight: 1.15;
+  --lh-ui: 1.4;
+  --lh-text: 1.5;
+  --wdth-condensed: 75%;
+  --wdth-semi: 87.5%;
+
+  /* ---------- space ---------- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --rail-w: 216px;
+  --strip-h: 52px;
+  --gutter: 24px;
+  --content-max: 1480px;
+
+  /* ---------- shape ---------- */
+  --r-1: 2px;
+  --r-2: 4px;
+  --hair: 1px;
+  --frame: 1.5px;
+  --ctl-h: 32px;
+  --ctl-h-lg: 40px;
+
+  /* ---------- motion ---------- */
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 260ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ---------- colour: Mode garde ---------- */
+:root[data-theme="garde"] {
+  --ground: #0B1411;
+  --surface: #111C18;
+  --surface-2: #16231E;
+  --surface-3: #1B2A24;
+  --rail: #07100D;
+  --rail-ink: #D5E2DB;
+  --rail-ink-2: #8DA699;
+  --rail-active: #12291F;
+  --rail-rule: #15231D;
+  --ink: #E1E8E4;
+  --ink-2: #A8B6AF;
+  --ink-3: #879690;
+  --rule: #22312B;
+  --rule-2: #2E4038;
+  --rule-strong: #A8B6AF;
+  --accent: #54C79B;
+  --accent-hover: #6FD6AE;
+  --accent-press: #3FAF85;
+  --accent-ink: #05201A;
+  --accent-tint: #15342A;
+  --accent-tint-2: #1C4436;
+  --src-expiry: #EE8B72;
+  --src-dormant: #DDB25A;
+  --src-claims: #86AAE3;
+  --src-expiry-tint: #3A231D;
+  --src-dormant-tint: #34291A;
+  --src-claims-tint: #1C2A3D;
+  --danger: #F08A80;
+  --danger-tint: #3A1F1C;
+  --warning: #DDB25A;
+  --warning-tint: #34291A;
+  --success: #54C79B;
+  --focus: #6FD6AE;
+  --focus-halo: rgb(111 214 174 / 0.22);
+  --selection: #1F4A3A;
+  --skeleton: #18251F;
+  --skeleton-hi: #1F2E28;
+  --scrim: rgb(0 0 0 / 0.55);
+  --shadow-overlay: 0 0 0 1px #2E4038, 0 20px 48px -16px rgb(0 0 0 / 0.7);
+  --heat-0: #131F1A;
+  --heat-1: #173328;
+  --heat-2: #1D4A39;
+  --heat-3: #2A6B52;
+  --heat-4: #3F9672;
+  --heat-5: #6FD6AE;
+  --ser-1: #54C79B;
+  --ser-2: #2F7F60;
+  --ser-3: #C9D4CE;
+  --ser-4: #6B7A73;
+  color-scheme: dark;
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --fs-display: 5.5rem;
+    --gutter: 32px;
+  }
+}
+
+@media (max-width: 1279px) {
+  :root {
+    --rail-w: 64px;
+    --gutter: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 1ms;
+    --dur-2: 1ms;
+    --dur-3: 1ms;
+  }
+}
