@@ -41,7 +41,6 @@
 
 .clm__fix {
     display: block;
-    max-inline-size: 15rem;
     font-size: var(--fs-xs);
     color: var(--ink-2);
     white-space: normal;

@@ -21,17 +21,13 @@
     <text class="sp__axis" x="@N(Px(XMin))" y="@(Top - 6)" text-anchor="start">@YLabel</text>
     <text class="sp__better" x="@N(Px(XMax) + (Ui.IsRtl ? 6 : -6))" y="@(Top + PlotH - 8)" text-anchor="end">@BetterLabel</text>
 
-    @foreach (var p in Points)
+    @foreach (var l in Layout())
     {
-        var x = Px(p.X);
-        var y = Py(p.Y);
-        var hl = p.Key == HighlightKey;
-        // Label goes toward the plot centre so it never leaves the frame.
-        var toward = x > W / 2.0 ? -1 : 1;
+        var hl = l.P.Key == HighlightKey;
         <g class="sp__pt @(hl ? "is-hl" : null)">
-            <title>@p.Label · @XFormat(p.X) · @YFormat(p.Y)</title>
-            <circle cx="@N(x)" cy="@N(y)" r="@(hl ? 7 : 5.5)" />
-            <text x="@N(x + (toward * 11))" y="@N(y + 4)" text-anchor="@(toward > 0 ? "start" : "end")" direction="ltr">@p.Label</text>
+            <title>@l.P.Label · @XFormat(l.P.X) · @YFormat(l.P.Y)</title>
+            <circle cx="@N(l.X)" cy="@N(l.Y)" r="@(hl ? 7 : 5.5)" />
+            <text x="@N(l.Tx)" y="@N(l.Ty)" text-anchor="@l.Anchor" direction="ltr">@l.P.Label</text>
         </g>
     }
 </svg>
@@ -64,6 +60,62 @@
         var t = (v - XMin) / (XMax - XMin);
         var x = Pad + (t * (W - (2 * Pad)));
         return Ui.IsRtl ? W - x : x;
+    }
+
+    private sealed record Placed(Point P, double X, double Y, double Tx, double Ty, string Anchor);
+
+    // Labels try the side facing the plot centre, then the other side, then above, then below,
+    // and take the first spot that clears every dot, every placed label and the frame.
+    private List<Placed> Layout()
+    {
+        const double charW = 6.6;
+        const double lineH = 14;
+        var dots = Points.Select(p => (X: Px(p.X), Y: Py(p.Y))).ToList();
+        var boxes = new List<(double L, double T, double R, double B)>();
+        var placed = new List<Placed>();
+        foreach (var p in Points.OrderByDescending(p => p.Key == HighlightKey))
+        {
+            var x = Px(p.X);
+            var y = Py(p.Y);
+            var w = p.Label.Length * charW;
+            var toward = x > W / 2.0 ? -1 : 1;
+            (double Tx, double Ty, string Anchor)[] tries =
+            [
+                (x + (toward * 11), y + 4, toward > 0 ? "start" : "end"),
+                (x - (toward * 11), y + 4, toward > 0 ? "end" : "start"),
+                (x, y - 11, "middle"),
+                (x, y + 19, "middle"),
+            ];
+            var pick = tries[0];
+            foreach (var t in tries)
+            {
+                var box = Box(t, w, lineH);
+                var inFrame = box.L >= 2 && box.R <= W - 2 && box.T >= Top - 4 && box.B <= Top + PlotH + 4;
+                var hitsLabel = boxes.Any(b => box.L < b.R && box.R > b.L && box.T < b.B && box.B > b.T);
+                var hitsDot = dots.Any(d => (d.X != x || d.Y != y) && d.X > box.L - 6 && d.X < box.R + 6 && d.Y > box.T - 6 && d.Y < box.B + 6);
+                if (inFrame && !hitsLabel && !hitsDot)
+                {
+                    pick = t;
+                    break;
+                }
+            }
+
+            boxes.Add(Box(pick, w, lineH));
+            placed.Add(new Placed(p, x, y, pick.Tx, pick.Ty, pick.Anchor));
+        }
+
+        return placed;
+    }
+
+    private static (double L, double T, double R, double B) Box((double Tx, double Ty, string Anchor) t, double w, double h)
+    {
+        var left = t.Anchor switch
+        {
+            "start" => t.Tx,
+            "end" => t.Tx - w,
+            _ => t.Tx - (w / 2),
+        };
+        return (left, t.Ty - h + 3, left + w, t.Ty + 3);
     }
 
     private double Py(double v) => Top + PlotH - ((v - YMin) / (YMax - YMin) * PlotH);

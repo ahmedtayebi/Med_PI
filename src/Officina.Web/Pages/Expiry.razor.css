@@ -38,7 +38,8 @@
 }
 
 .exp__whs {
-    max-inline-size: 13rem;
+    max-inline-size: 12rem;
+    overflow: hidden;
 }
 
 .exp__whs > span {
@@ -47,12 +48,5 @@
 }
 
 .exp__verb {
-    min-inline-size: 12.5rem;
     justify-content: flex-start;
-}
-
-@media (max-width: 1279px) {
-    .exp__verb {
-        min-inline-size: 0;
-    }
 }

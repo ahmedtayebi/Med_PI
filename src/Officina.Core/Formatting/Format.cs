@@ -86,7 +86,7 @@ public static class Format
     public static string DinarsCompact(decimal amount, Lang lang = Lang.Fr)
     {
         var abs = Math.Abs(amount);
-        var (m, k) = lang == Lang.Ar ? ("م", "أ") : ("M", "k");
+        var (m, k) = lang == Lang.Ar ? ("مليون", "ألف") : ("M", "k");
         if (abs >= 1_000_000m)
         {
             return Decimal((double)(amount / 1_000_000m), abs >= 10_000_000m ? 1 : 2) + Nbsp + m;

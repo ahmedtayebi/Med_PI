@@ -58,6 +58,15 @@ public class GeneratorTests(WorldFixture f) : IClassFixture<WorldFixture>
     }
 
     [Fact]
+    public void Decimal_doses_keep_their_comma()
+    {
+        Assert.Contains(f.World.Products, p => p.Name == "Ivabradine 7,5 mg, comprimés");
+        Assert.Contains(f.World.Products, p => p.Name == "Carvédilol 6,25 mg, comprimés");
+        // A bare number right before the form ("Ivabradine 7, comprimés") means a dose was cut at its decimal comma.
+        Assert.DoesNotContain(f.World.Products, p => p.Kind == ProductKind.Medicine && System.Text.RegularExpressions.Regex.IsMatch(p.Name, @"\d, "));
+    }
+
+    [Fact]
     public void Barcodes_are_valid_unique_algerian_ean13()
     {
         Assert.All(f.World.Products, p =>

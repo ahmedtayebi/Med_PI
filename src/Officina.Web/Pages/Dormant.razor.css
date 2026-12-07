@@ -9,23 +9,22 @@
 }
 
 .dor__table td {
-    block-size: 52px;
+    block-size: 56px;
 }
 
+/* Verb first, reason underneath: the column stays narrow at 1366 px. */
 .dor__act {
     display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--sp-2);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
 }
 
-.dor__act .chip {
-    min-inline-size: 9rem;
-    justify-content: center;
+.dor__act .btn {
+    min-block-size: 28px;
 }
 
-@media (max-width: 1365px) {
-    .dor__act .chip {
-        display: none;
-    }
+.dor__why {
+    font-size: var(--fs-xs);
+    color: var(--ink-2);
 }

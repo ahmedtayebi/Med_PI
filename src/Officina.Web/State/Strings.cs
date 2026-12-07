@@ -138,6 +138,7 @@ internal static class Strings
         ["exp.filter.riskOnly"] = "À risque seulement",
         ["exp.col.product"] = "Produit",
         ["exp.col.lot"] = "Lot",
+        ["exp.col.lots"] = "Lots",
         ["exp.col.expiry"] = "Péremption",
         ["exp.col.qty"] = "Qté",
         ["exp.col.sold"] = "Se vendront",
@@ -153,6 +154,7 @@ internal static class Strings
         ["exp.timeline.mark"] = "{0}, lot {1}, péremption {2}, {3} à risque",
         ["exp.legend.horizon"] = "6 mois : compté dans l'argent à risque",
         ["exp.lane.expired"] = "Périmés",
+        ["exp.withdraw"] = "À retirer du rayon",
 
         // dormant
         ["dor.title"] = "Stock dormant",
@@ -180,6 +182,7 @@ internal static class Strings
         ["dor.cta"] = "{0} pour {1}",
         ["dor.cta.top"] = "Transférer les {0} plus lourds",
         ["dor.family.title"] = "Capital dormant par famille",
+        ["dor.encadre.overlap"] = "{0} de ce capital périment dans les 6 mois : l'écran Aujourd'hui les compte en péremption.",
         ["dor.family.summary"] = "La famille la plus immobilisée est {0}, avec {1}.",
 
         // reorder
@@ -200,6 +203,7 @@ internal static class Strings
         ["ord.send"] = "Commander chez {0}",
         ["ord.total"] = "{0} lignes · {1}",
         ["ord.urgent"] = "Rupture avant livraison",
+        ["ord.stockout"] = "Rupture",
         ["ord.qty.aria"] = "Quantité à commander pour {0}",
         ["ord.empty"] = "Rien à commander chez ce grossiste aujourd'hui.",
         ["ord.filter.urgent"] = "Ruptures imminentes seulement",
@@ -326,6 +330,7 @@ internal static class Strings
         ["drw.days"] = "{0} de stock",
         ["drw.never"] = "Aucune vente",
         ["drw.risk"] = "{0} à risque sur ce produit",
+        ["drw.expired"] = "{0} déjà périmés ({1}) : à retirer du rayon",
         ["drw.loading"] = "Chargement de la fiche…",
 
         // command bar
@@ -475,7 +480,7 @@ internal static class Strings
         ["today.queue.new"] = "جديد",
         ["today.queue.more"] = "عرض بقية الفرص",
         ["today.deadline.today"] = "اليوم",
-        ["today.deadline.days"] = "ي−{0}",
+        ["today.deadline.days"] = "خلال {0}",
         ["today.deadline.label"] = "الأجل: {0}",
 
         ["act.ret.detail"] = "{0} لن تُباع قبل {1}. يقبل {2} إرجاع هذه الدفعة حتى {3}.",
@@ -529,6 +534,7 @@ internal static class Strings
         ["exp.filter.wholesaler"] = "الموزّع",
         ["exp.filter.riskOnly"] = "المعرّضة للخسارة فقط",
         ["exp.col.product"] = "المنتج",
+        ["exp.col.lots"] = "الدفعات",
         ["exp.col.lot"] = "الدفعة",
         ["exp.col.expiry"] = "الصلاحية",
         ["exp.col.qty"] = "الكمية",
@@ -545,6 +551,7 @@ internal static class Strings
         ["exp.timeline.mark"] = "{0}، الدفعة {1}، الصلاحية {2}، {3} معرّضة للخسارة",
         ["exp.legend.horizon"] = "6 أشهر: محسوبة في المال المعرّض للخسارة",
         ["exp.lane.expired"] = "منتهية",
+        ["exp.withdraw"] = "يُسحب من الرفوف",
 
         ["dor.title"] = "المخزون الراكد",
         ["dor.sub"] = "منتجات في المخزون دون بيع منذ {0} على الأقل",
@@ -571,6 +578,7 @@ internal static class Strings
         ["dor.cta"] = "{0} مقابل {1}",
         ["dor.cta.top"] = "تحويل أثقل {0} منتجات",
         ["dor.family.title"] = "رأس المال الراكد حسب العائلة",
+        ["dor.encadre.overlap"] = "{0} من هذا المخزون تنتهي صلاحيتها خلال 6 أشهر: شاشة اليوم تحسبها ضمن انتهاء الصلاحية.",
         ["dor.family.summary"] = "العائلة الأكثر ركودًا هي {0}، بقيمة {1}.",
 
         ["ord.title"] = "الطلبية المقترحة",
@@ -590,6 +598,7 @@ internal static class Strings
         ["ord.send"] = "الطلب من {0}",
         ["ord.total"] = "{0} أسطر · {1}",
         ["ord.urgent"] = "نفاد قبل التسليم",
+        ["ord.stockout"] = "نفاد",
         ["ord.qty.aria"] = "الكمية المطلوبة لـ {0}",
         ["ord.empty"] = "لا شيء للطلب من هذا الموزّع اليوم.",
         ["ord.filter.urgent"] = "النفاد الوشيك فقط",
@@ -712,6 +721,7 @@ internal static class Strings
         ["drw.days"] = "مخزون {0}",
         ["drw.never"] = "لا مبيعات",
         ["drw.risk"] = "{0} معرّضة للخسارة في هذا المنتج",
+        ["drw.expired"] = "{0} منتهية الصلاحية ({1}): تُسحب من الرفوف",
         ["drw.loading"] = "جارٍ تحميل البطاقة…",
 
         ["cmd.label"] = "ابحث أو اسأل",

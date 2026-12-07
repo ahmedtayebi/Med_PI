@@ -16,7 +16,7 @@ public static class ActionPlanner
         // 1. Lots that will expire unsold.
         foreach (var x in b.ExpiringLots(MockBackend.ExpiryHorizonDays))
         {
-            if (x.UnitsAtRisk == 0 || x.ValueAtRisk < MinStake)
+            if (x.UnitsAtRisk == 0 || x.DaysLeft < 0 || x.ValueAtRisk < MinStake)
             {
                 continue;
             }
@@ -52,7 +52,7 @@ public static class ActionPlanner
         var queuedLots = items.Where(i => i.LotId is not null).Select(i => i.LotId!.Value).ToHashSet();
         foreach (var d in b.Dormant(MockBackend.DormantDays))
         {
-            var lots = b.LiveLots(d.Product.Id).Where(l => !queuedLots.Contains(l.Id)).ToList();
+            var lots = b.LiveLots(d.Product.Id).Where(l => !queuedLots.Contains(l.Id) && l.Expiry > today).ToList();
             var value = lots.Sum(l => l.Quantity * d.Product.Cost);
             if (lots.Count == 0 || value < MinStake)
             {

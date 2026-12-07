@@ -237,7 +237,8 @@ public sealed class MockBackend
         var result = new List<DormantItem>();
         for (var pid = 0; pid < World.Products.Count; pid++)
         {
-            var lots = applyState ? LiveLots(pid).ToList() : [.. _lotsByProduct[pid]];
+            // Expired lots are a realised loss, not dormant capital: they are only withdrawn.
+            var lots = (applyState ? LiveLots(pid) : _lotsByProduct[pid]).Where(l => l.Expiry > today).ToList();
             if (lots.Count == 0)
             {
                 continue;
@@ -344,7 +345,8 @@ public sealed class MockBackend
 
     private (decimal Expiry, decimal Dormant, decimal Claims, int Lots, int Products, int Batches) RiskAt(DateOnly asOf, bool applyState)
     {
-        var expiring = ExpiringLots(ExpiryHorizonDays, asOf, applyState).Where(x => x.UnitsAtRisk > 0).ToList();
+        // Already expired lots are lost, not at risk: they appear on the expiry screen for withdrawal only.
+        var expiring = ExpiringLots(ExpiryHorizonDays, asOf, applyState).Where(x => x.UnitsAtRisk > 0 && x.DaysLeft >= 0).ToList();
         var expiry = expiring.Sum(x => x.ValueAtRisk);
         var countedLots = expiring.Select(x => x.Lot.Id).ToHashSet();
 
@@ -354,7 +356,7 @@ public sealed class MockBackend
         foreach (var item in dormantItems)
         {
             var lots = applyState ? LiveLots(item.Product.Id) : _lotsByProduct[item.Product.Id];
-            dormant += lots.Where(l => !countedLots.Contains(l.Id)).Sum(l => l.Quantity * item.Product.Cost);
+            dormant += lots.Where(l => !countedLots.Contains(l.Id) && l.Expiry > asOf).Sum(l => l.Quantity * item.Product.Cost);
         }
 
         var claims = OpenClaims(asOf, applyState).ToList();

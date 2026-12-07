@@ -1,4 +1,5 @@
 using Officina.Core.Domain;
+using Officina.Core.Formatting;
 
 namespace Officina.Web.State;
 
@@ -53,9 +54,11 @@ public static class ActionText
         };
     }
 
-    /// <summary>Deadline chip text: "Aujourd'hui" or "J−19".</summary>
+    /// <summary>Deadline chip text: "Aujourd'hui", "J−19" in French, "خلال 19 يومًا" in Arabic
+    /// (the J− shorthand has no Arabic equivalent and breaks under bidi).</summary>
     public static string Deadline(this Loc l, ActionItem a) =>
-        a.DaysLeft <= 0 ? l["today.deadline.today"] : l.F("today.deadline.days", a.DaysLeft);
+        a.DaysLeft <= 0 ? l["today.deadline.today"]
+        : l.F("today.deadline.days", l.Lang == Lang.Ar ? l.Days(a.DaysLeft) : a.DaysLeft);
 
     public static string MarkClass(ActionItem a) => a.Source switch
     {

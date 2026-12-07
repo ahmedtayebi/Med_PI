@@ -109,7 +109,7 @@
   --sp-6: 32px;
   --sp-7: 48px;
   --sp-8: 64px;
-  --rail-w: 216px;
+  --rail-w: 240px;
   --strip-h: 52px;
   --gutter: 24px;
   --content-max: 1480px;
@@ -177,8 +177,9 @@
   --heat-3: #2A6B52;
   --heat-4: #3F9672;
   --heat-5: #6FD6AE;
-  --ser-1: #54C79B;
-  --ser-2: #2F7F60;
+  /* Deeper than the accent: a large night-time fill must not glare. */
+  --ser-1: #3F9E7B;
+  --ser-2: #A6E3C9;
   --ser-3: #C9D4CE;
   --ser-4: #6B7A73;
   color-scheme: dark;

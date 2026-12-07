@@ -76,7 +76,7 @@
             <Table>
                 <table class="table">
                     <caption class="sr-only">@L["exp.timeline.title"]</caption>
-                    <thead><tr><th scope="col">@L["exp.col.expiry"]</th><th scope="col" class="num">@L["exp.col.lot"]</th><th scope="col" class="num">@L["exp.col.value"]</th></tr></thead>
+                    <thead><tr><th scope="col">@L["exp.col.expiry"]</th><th scope="col" class="num">@L["exp.col.lots"]</th><th scope="col" class="num">@L["exp.col.value"]</th></tr></thead>
                     <tbody>
                         @foreach (var m in ByMonth)
                         {
@@ -152,7 +152,6 @@
                                            checked="@AllSelected" @onchange="ToggleAll" />
                                 </th>
                                 <SortHeader Label="@L["exp.col.product"]" Key="name" State="_sort" OnChange="Resort" />
-                                <th scope="col">@L["exp.col.lot"]</th>
                                 <SortHeader Label="@L["exp.col.expiry"]" Key="days" State="_sort" OnChange="Resort" DefaultDescending="false" />
                                 <SortHeader Label="@L["exp.col.risk"]" Key="units" State="_sort" OnChange="Resort" Num="true" />
                                 <SortHeader Label="@L["exp.col.value"]" Key="risk" State="_sort" OnChange="Resort" Num="true" />
@@ -164,7 +163,7 @@
                             <Virtualize Items="_rows" Context="x" ItemSize="53" OverscanCount="8" SpacerElement="tr">
                                 <tr @key="x.Lot.Id" class="@(_selected.Contains(x.Lot.Id) ? "is-selected" : null)">
                                     <td class="td-check">
-                                        @if (x.UnitsAtRisk > 0)
+                                        @if (Actionable(x))
                                         {
                                             <input type="checkbox" class="check" aria-label="@L.F("common.select.row", $"{x.Product.Name}, {x.Lot.BatchNumber}")"
                                                    checked="@_selected.Contains(x.Lot.Id)" @onchange="() => Toggle(x.Lot.Id)" />
@@ -172,10 +171,10 @@
                                     </td>
                                     <td class="td-product">
                                         <button type="button" class="link-btn" @onclick="() => Drawer.Open(x.Product.Id)" aria-label="@L.F("common.open.sheet", x.Product.Name)">
-                                            <ProductLockup Product="x.Product" />
+                                            <ProductLockup Product="x.Product" Detail="@L.F("act.lot", x.Lot.BatchNumber)" />
                                         </button>
                                     </td>
-                                    <td><span class="ltr t-2">@x.Lot.BatchNumber</span></td>
+
                                     <td>
                                         <span class="ltr">@Format.Expiry(x.Lot.Expiry)</span>
                                         <span class="chip @DaysChip(x.DaysLeft)">@(x.DaysLeft < 0 ? L["exp.expired"] : L.F("common.days.short", x.DaysLeft))</span>
@@ -212,7 +211,12 @@
                                         }
                                     </td>
                                     <td>
-                                        @if (x.UnitsAtRisk > 0)
+                                        @if (x.DaysLeft < 0)
+                                        {
+                                            <span class="chip chip--danger">@L["exp.withdraw"]</span>
+                                        }
+
+                                        else if (x.UnitsAtRisk > 0)
                                         {
                                             <button type="button" class="btn exp__verb" @onclick="() => ActOneAsync(x)" disabled="@_busy">
                                                 <Icon Name="@ActionText.Icon(x.Recommended)" />@L.Verb(x.Recommended)
@@ -270,7 +274,7 @@
             _selected.RemoveWhere(id => _all.All(l => l.Lot.Id != id));
             _families = _all.Select(l => l.Product.Family).Distinct().OrderBy(f => L.Family(f), StringComparer.Ordinal).ToList();
             _wholesalers = _all.Select(l => l.Wholesaler).DistinctBy(w => w.Id).OrderBy(w => w.Name, StringComparer.Ordinal).ToList();
-            var inRisk = _all.Where(l => l.UnitsAtRisk > 0 && l.DaysLeft <= 180).ToList();
+            var inRisk = _all.Where(l => l.UnitsAtRisk > 0 && l.DaysLeft >= 0 && l.DaysLeft <= 180).ToList();
             _riskValue = Math.Round(inRisk.Sum(l => l.ValueAtRisk));
             _returnable = inRisk.Where(l => l.Returnable).ToList();
             Refilter();
@@ -333,7 +337,9 @@
 
     private List<ExpiringLot> SelectedRows => _rows.Where(r => _selected.Contains(r.Lot.Id)).ToList();
 
-    private bool AllSelected => _rows.Any(r => r.UnitsAtRisk > 0) && _rows.Where(r => r.UnitsAtRisk > 0).All(r => _selected.Contains(r.Lot.Id));
+    private static bool Actionable(ExpiringLot x) => x.UnitsAtRisk > 0 && x.DaysLeft >= 0;
+
+    private bool AllSelected => _rows.Any(Actionable) && _rows.Where(Actionable).All(r => _selected.Contains(r.Lot.Id));
 
     private void Toggle(int id)
     {
@@ -352,7 +358,7 @@
         else
         {
             // Only lots with units at risk can be acted on.
-            foreach (var r in _rows.Where(r => r.UnitsAtRisk > 0))
+            foreach (var r in _rows.Where(Actionable))
             {
                 _selected.Add(r.Lot.Id);
             }
@@ -412,7 +418,7 @@
 
     private async Task BulkAsync(ActionKind kind)
     {
-        var rows = SelectedRows.Where(r => r.UnitsAtRisk > 0 && (kind != ActionKind.ReturnToWholesaler || r.Returnable)).ToList();
+        var rows = SelectedRows.Where(r => Actionable(r) && (kind != ActionKind.ReturnToWholesaler || r.Returnable)).ToList();
         await RunManyAsync(rows, kind);
     }
 

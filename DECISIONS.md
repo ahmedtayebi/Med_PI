@@ -17,6 +17,9 @@ Choices made without asking, as the brief requested. Each one can be reversed; t
 | D9 | Ramadan dates are a hard-coded table (2023–2030); the weekend is Friday/Saturday; duty nights come every 11–17 days, and today is always one. | Deterministic, with no calendar library. The Sales screen reads the same table to shade Ramadan weeks. |
 | D10 | Mock actions resolve state (lots, products, batches, ordered products) inside the mock backend, so every screen and the money-at-risk total react. Undo reverts that state. | The optimistic update and undo are real, not cosmetic. |
 | D11 | Two "preference" actions have no stock effect: **Mettre en avant** from the Sales screen and **Commander chez un autre grossiste** from the Wholesalers screen. | They are shelf and buying decisions. Making them change stock would corrupt the other screens. |
+| D13 | **Already-expired lots are a realised loss, not money at risk.** They are left out of the péremption and dormant totals and out of the action queue, and are shown as "À retirer du rayon" (table, drawer). | Nothing can be done to save them: proposing to transfer or promote an expired lot would be wrong and unsafe. |
+| D14 | The dormant screen shows all dormant capital; Aujourd'hui counts the part that expires within 6 months under péremptions. The dormant encadré says by how much. | No double count on Aujourd'hui, and no unexplained gap between the two screens. |
+| D15 | The copy guard test allows the word "ordonnance" only in CNAS rejection-reason labels ("Ordonnance hors délai"). | These are aggregated reasons a bordereau line was rejected, not prescription data. |
 | D12 | Generated with a fixed seed (`MockDataGenerator.DefaultSeed`) relative to the **real current date**. | The data always looks current. Tests use a fixed date. |
 
 ## Interface
@@ -35,6 +38,11 @@ Choices made without asking, as the brief requested. Each one can be reversed; t
 | U10 | The Ctrl+K answers are **canned templates filled with live mock figures**, labelled "Démo". There is no model and no network call. | The brief asks for a demo, not an AI feature, and bans "AI-powered" badges. |
 | U11 | The selection bar sits above the table in the flow, not floating. | Floating bars cover rows on a 768 px tall screen. |
 | U12 | Mode garde is a designed dark palette, not an inversion. Source colours are lightened to keep 4.5:1 contrast. | Used at night on duty with the shop lights low. |
+| U14 | Rail is 240 px wide (was 216). | "Commande suggérée" and the risk badge fit on one line at 1366 px. |
+| U15 | Deadline chips show only within 90 days; Arabic uses "خلال 3 أيام", not a "J−3" transliteration. | "J−561" is noise; the J− shorthand breaks under bidi. |
+| U16 | Arabic compact amounts use "ألف" and "مليون", not single-letter abbreviations. | "737 أ" is not a convention Algerian readers know. |
+| U17 | The "Données fictives" chip stays visible at every width; the pharmacy name hides first. | The fictional-data label is the legal promise of the demo. |
+| U18 | In Mode garde the dominant chart series is a deeper green than the accent. | A large bright fill glares at night. |
 | U13 | The rail collapses to icons at ≤ 1279 px and becomes a bottom bar at ≤ 719 px. | At 1366 px the full rail fits. Tablets in portrait get the icon rail. |
 
 ## Engineering
@@ -45,3 +53,4 @@ Choices made without asking, as the brief requested. Each one can be reversed; t
 | E2 | `Officina.Core` (domain, services, mock, formatting) has no UI dependency. `Officina.Web` only sees interfaces. | A real API client replaces `AddOfficinaMockData()` with no UI change (see README). |
 | E3 | Singletons for UI state in WASM; components re-render on `UiState.Changed`. | Language and theme switch live, with no reload. |
 | E4 | `Virtualize` with `SpacerElement="tr"` on the long tables (expiry lots, dormant products, claim batches). | Hundreds of rows on an old PC. |
+| E5 | Catalogue doses are split on a comma only when it follows a letter, unit or bracket (`GeneratedRegex`), and a test guards it. | French decimal commas ("7,5 mg") were being cut into two doses. |

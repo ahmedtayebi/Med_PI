@@ -16,7 +16,7 @@
     display: flex;
     align-items: center;
     gap: var(--sp-2);
-    min-inline-size: 0;
+    flex: none;
 }
 
 .strip__pharmacy {
@@ -26,6 +26,7 @@
 }
 
 .strip__date {
+    flex: none;
     display: flex;
     align-items: center;
     gap: var(--sp-3);
@@ -48,7 +49,8 @@
 }
 
 .strip__search {
-    flex: 1 1 280px;
+    flex: 1 1 220px;
+    min-inline-size: 150px;
     max-inline-size: 440px;
     margin-inline-start: auto;
     display: flex;
@@ -140,12 +142,12 @@
     background: var(--accent-ink);
 }
 
+/* The "fictional data" label outlives the pharmacy name on narrow screens: it is the legal promise. */
 @media (max-width: 1365px) {
-    .strip__demo { display: none; }
+    .strip__pharmacy { display: none; }
 }
 
 @media (max-width: 1100px) {
-    .strip__id { display: none; }
     .strip__search-text { font-size: var(--fs-xs); }
 }
 

@@ -59,12 +59,11 @@
     font-size: var(--fs-md);
 }
 
+/* The detail is the "why" of the amount: it wraps rather than losing its end at 1366 px. */
 .bd__detail {
     color: var(--ink-2);
     font-size: var(--fs-xs);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.35;
 }
 
 .bd__share {

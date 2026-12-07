@@ -28,7 +28,7 @@
             cls += " is-sel";
         }
 
-        if (x.UnitsAtRisk > 0 && OnPick.HasDelegate)
+        if (x.UnitsAtRisk > 0 && x.DaysLeft >= 0 && OnPick.HasDelegate)
         {
             <circle class="@cls is-pick" cx="@N(X(m.Day))" cy="@N(m.Y)" r="@N(m.R)" @onclick="() => OnPick.InvokeAsync(x)">
                 <title>@MarkTitle(x)</title>

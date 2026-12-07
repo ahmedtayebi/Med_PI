@@ -4,11 +4,11 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    --bars-cols: minmax(0, 1.4fr) minmax(3rem, 1fr) 7.5rem max-content;
+    --bars-cols: minmax(0, 2.2fr) minmax(2.5rem, 1fr) 6.75rem max-content;
 }
 
 .bars--ranked {
-    --bars-cols: 1.75rem minmax(0, 1.4fr) minmax(3rem, 1fr) 7.5rem max-content;
+    --bars-cols: 1.75rem minmax(0, 2.2fr) minmax(2.5rem, 1fr) 6.75rem max-content;
 }
 
 .bars__row {
@@ -90,9 +90,16 @@
     white-space: nowrap;
 }
 
+/* Extra content (a fix, a note) runs as a full line under its row so it never starves the label. */
 .bars__extra {
+    grid-column: 1 / -1;
     display: flex;
-    justify-content: flex-end;
+    justify-content: flex-start;
+    padding-block-start: 2px;
+}
+
+.bars--ranked .bars__extra {
+    grid-column: 2 / -1;
 }
 
 .bars__row.is-hl {
@@ -100,7 +107,7 @@
     box-shadow: -8px 0 0 var(--accent-tint), 8px 0 0 var(--accent-tint);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 600px) {
     .bars,
     .bars--ranked {
         --bars-cols: minmax(0, 1fr) auto;

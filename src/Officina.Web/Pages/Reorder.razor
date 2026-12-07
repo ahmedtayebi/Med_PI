@@ -80,6 +80,8 @@
             <div class="ord__panel panel" role="tabpanel" id="ord-panel" aria-labelledby="@($"ord-tab-{_active}")" tabindex="-1">
                 @if (wh is not null)
                 {
+                    if (basket.Count > 0 || _urgentOnly)
+                    {
                     <div class="ord__panel-head">
                         <p class="meta">@L.F("ord.basket.meta", L.Products(basket.Count), L.Days((int)Math.Ceiling(wh.LeadTimeDays)), wh.CutoffHour)</p>
                         <label class="check-label">
@@ -89,6 +91,7 @@
                             <Icon Name="info" />@L["ord.why.all"]
                         </button>
                     </div>
+                    }
 
                     @if (basket.Count == 0)
                     {
@@ -124,14 +127,14 @@
                                                 </button>
                                             </td>
                                             <td class="num">@L.Int(r.Stock)</td>
-                                            <td class="num">@L.Dec(r.Velocity)</td>
+                                            <td class="num">@L.Dec(r.Velocity, r.Velocity < 0.1 ? 2 : 1)</td>
                                             <td class="num">
                                                 <span class="ord__season @SeasonClass(r.SeasonFactor)">×@L.Dec(r.SeasonFactor, 2)</span>
                                             </td>
                                             <td class="num">
                                                 @if (r.Urgent)
                                                 {
-                                                    <span class="chip chip--danger" title="@L["ord.urgent"]">@L.F("common.days.short", L.Dec(r.DaysOfStock))</span>
+                                                    <span class="chip chip--danger" title="@L["ord.urgent"]">@(r.Stock == 0 ? L["ord.stockout"] : L.F("common.days.short", L.Dec(r.DaysOfStock)))</span>
                                                 }
                                                 else
                                                 {

@@ -50,10 +50,14 @@
                 {
                     <p class="drawer__risk"><span class="mark mark--expiry" aria-hidden="true"></span>@L.F("drw.risk", L.Money(_risk))</p>
                 }
+                @if (_expiredUnits > 0)
+                {
+                    <p class="drawer__risk"><span class="mark mark--expiry" aria-hidden="true"></span>@L.F("drw.expired", L.Units(_expiredUnits), L.Money(_expiredValue))</p>
+                }
 
                 <dl class="facts">
                     <div><dt>@L["drw.stock"]</dt><dd><span class="facts__big num">@L.Int(_stock)</span> <span class="t-2">@(_velocity > 0 ? L.F("drw.days", L.Days((int)Math.Round(_stock / _velocity))) : "")</span></dd></div>
-                    <div><dt>@L["drw.velocity"]</dt><dd><span class="facts__big num">@L.F("common.perday", L.Dec(_velocity, 1))</span></dd></div>
+                    <div><dt>@L["drw.velocity"]</dt><dd><span class="facts__big num">@L.F("common.perday", L.Dec(_velocity, _velocity is > 0 and < 0.1 ? 2 : 1))</span></dd></div>
                     <div><dt>@L["drw.price"]</dt><dd><Money Value="p.Price" Size="Money.MoneySize.Md" /></dd></div>
                     <div><dt>@L["drw.margin"]</dt><dd><Money Value="p.UnitMargin" Size="Money.MoneySize.Md" /> <span class="t-2 num">@L.Pct((double)p.MarginRate)</span></dd></div>
                     <div><dt>@L["drw.cost"]</dt><dd><Money Value="p.Cost" Size="Money.MoneySize.Sm" /></dd></div>
@@ -75,7 +79,6 @@
                                     <th scope="col">@L["exp.col.lot"]</th>
                                     <th scope="col">@L["exp.col.expiry"]</th>
                                     <th scope="col" class="num">@L["exp.col.qty"]</th>
-                                    <th scope="col">@L["exp.col.wholesaler"]</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -83,13 +86,15 @@
                                 {
                                     var left = lot.Expiry.DayNumber - Clock.Today.DayNumber;
                                     <tr>
-                                        <td class="ltr">@lot.BatchNumber</td>
+                                        <td>
+                                            <span class="ltr">@lot.BatchNumber</span>
+                                            <span class="cell-sub drawer__w">@(_wholesalers.FirstOrDefault(w => w.Id == lot.WholesalerId)?.Name)</span>
+                                        </td>
                                         <td>
                                             <span class="num">@Format.Expiry(lot.Expiry)</span>
                                             <span class="chip @(left < 0 ? "chip--danger" : left <= 90 ? "chip--warning" : null)">@L.DaysLeft(left)</span>
                                         </td>
                                         <td class="num">@L.Int(lot.Quantity)</td>
-                                        <td class="drawer__w">@(_wholesalers.FirstOrDefault(w => w.Id == lot.WholesalerId)?.Name)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -120,10 +125,15 @@
             </div>
 
             <footer class="drawer__foot">
-                <button type="button" class="btn btn--primary btn--lg" @onclick="PromoteAsync" disabled="@_busy">
-                    <Icon Name="promote" />@L.Verb(ActionKind.Promote)
-                </button>
-                <button type="button" class="btn btn--lg" @onclick="OrderAsync" disabled="@_busy">
+                @* Push what is on the shelf when it is at risk or slow; otherwise the useful move is to reorder.
+                   Nothing to promote when every unit left is expired. *@
+                @if (_stock > 0)
+                {
+                    <button type="button" class="btn btn--lg @(PromoteFirst ? "btn--primary" : null)" @onclick="PromoteAsync" disabled="@_busy">
+                        <Icon Name="promote" />@L.Verb(ActionKind.Promote)
+                    </button>
+                }
+                <button type="button" class="btn btn--lg @(PromoteFirst ? null : "btn--primary")" @onclick="OrderAsync" disabled="@_busy">
                     <Icon Name="reorder" />@L.Verb(ActionKind.Reorder)
                 </button>
             </footer>
@@ -141,6 +151,8 @@
     private double _velocity;
     private DateOnly? _lastSale;
     private decimal _risk;
+    private int _expiredUnits;
+    private decimal _expiredValue;
     private Wholesaler? _wholesaler;
     private IReadOnlyList<Wholesaler> _wholesalers = [];
     private List<Lot> _lots = [];
@@ -196,12 +208,17 @@
             _wholesalers = await Suppliers.GetWholesalersAsync();
             _wholesaler = _wholesalers.FirstOrDefault(w => w.Id == product.PrimaryWholesalerId);
             _lots = (await Inventory.GetLotsAsync(id)).OrderBy(l => l.Expiry).ToList();
-            _stock = _lots.Sum(l => l.Quantity);
+            var today = Clock.Today;
+            var expired = _lots.Where(l => l.Expiry <= today).ToList();
+            _expiredUnits = expired.Sum(l => l.Quantity);
+            _expiredValue = _expiredUnits * product.Cost;
+            _stock = _lots.Where(l => l.Expiry > today).Sum(l => l.Quantity);
             _velocity = await Sales.GetVelocityAsync(id, 90);
             _lastSale = await Sales.GetLastSaleAsync(id);
             _months = await Sales.GetProductMonthsAsync(id, 12);
             var expiring = await Inventory.GetExpiringLotsAsync(180);
-            _risk = expiring.Where(x => x.Product.Id == id).Sum(x => x.ValueAtRisk);
+            // Already-expired lots are a realised loss, not a risk: same rule as the Today total.
+            _risk = expiring.Where(x => x.Product.Id == id && x.UnitsAtRisk > 0 && x.DaysLeft >= 0).Sum(x => x.ValueAtRisk);
             _product = product;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -209,6 +226,8 @@
             Drawer.Close();
         }
     }
+
+    private bool PromoteFirst => _stock > 0 && (_risk > 0 || _velocity <= 0 || _stock / _velocity > 60);
 
     private int? BestMonthIndex
     {

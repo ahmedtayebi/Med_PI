@@ -23,12 +23,16 @@
     </div>
     <div class="arow__stake">
         <Money Value="Item.Stake" Size="Money.MoneySize.Md" />
-        <span class="arow__due @(Item.DaysLeft <= 7 ? "is-soon" : null)" title="@L.F("today.deadline.label", L.Deadline(Item))">
+        @* A deadline beyond three months is not urgency, only noise: the chip is shown for nearer ones. *@
+        <span class="arow__due @(Item.DaysLeft <= 7 ? "is-soon" : null)" title="@(Item.DaysLeft <= 90 ? L.F("today.deadline.label", L.Deadline(Item)) : null)">
             @if (IsNew)
             {
                 <span class="chip chip--ok">@L["today.queue.new"]</span>
             }
-            @L.Deadline(Item)
+            @if (Item.DaysLeft <= 90)
+            {
+                @L.Deadline(Item)
+            }
         </span>
     </div>
     <div class="arow__act">

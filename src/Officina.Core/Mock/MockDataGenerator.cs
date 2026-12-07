@@ -8,8 +8,13 @@ namespace Officina.Core.Mock;
 /// ~1,500 products, lots, 18 months of daily sales, 5 fictional wholesalers,
 /// CNAS/CASNOS invoice batches. Contains no patient data.
 /// </summary>
-public static class MockDataGenerator
+public static partial class MockDataGenerator
 {
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<=[A-Za-zµ%)]),")]
+    private static partial System.Text.RegularExpressions.Regex DoseSeparatorRegex();
+
+    private static readonly System.Text.RegularExpressions.Regex DoseSeparator = DoseSeparatorRegex();
+
     public const ulong DefaultSeed = 0x0FF1C1A2026UL;
 
     /// <summary>Months of sales history generated before the anchor date.</summary>
@@ -100,7 +105,8 @@ public static class MockDataGenerator
             {
                 var parts = dci.Presentations[p].Split('@');
                 var form = parts[0];
-                var doses = parts[1].Split(',', StringSplitOptions.TrimEntries);
+                // Doses use French decimal commas ("62,5 mg"), so only a comma right after a unit separates two doses.
+                var doses = DoseSeparator.Split(parts[1]).Select(d => d.Trim()).ToArray();
                 var packs = CatalogData.PacksFor(form);
                 var formFactor = FormPriceFactor(form);
                 for (var d = 0; d < doses.Length; d++)

@@ -5,6 +5,7 @@
 @inject ActionRunner Runner
 @inject DrawerService Drawer
 @inject IClock Clock
+@inject IInsightService Insights
 
 <PageTitle>@L["dor.title"] · Officina</PageTitle>
 
@@ -45,6 +46,10 @@
                 {
                     <p class="statement__lede" id="dor-lede"><Phrase Template="@L["dor.encadre"]" Args="[_all.Sum(d => d.Value)]" Size="Money.MoneySize.Md" /></p>
                     <p class="statement__sub">@L.F("dor.encadre.detail", L.Products(_all.Count), L.Products(_all.Count(d => d.DaysSinceSale > 180)))</p>
+                    @if (_overlap > 0)
+                    {
+                        <p class="statement__sub"><Phrase Template="@L["dor.encadre.overlap"]" Args="[_overlap]" /></p>
+                    }
                 }
                 else
                 {
@@ -135,7 +140,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <Virtualize Items="_rows" Context="d" ItemSize="53" OverscanCount="8" SpacerElement="tr">
+                            <Virtualize Items="_rows" Context="d" ItemSize="57" OverscanCount="8" SpacerElement="tr">
                                 <tr @key="d.Product.Id" class="@(_selected.Contains(d.Product.Id) ? "is-selected" : null)">
                                     <td class="td-check">
                                         <input type="checkbox" class="check" aria-label="@L.F("common.select.row", d.Product.Name)"
@@ -164,10 +169,10 @@
                                     </td>
                                     <td>
                                         <div class="dor__act">
-                                            <span class="chip @WhyChip(d.Recommended)">@L["dor.why." + d.Recommended]</span>
                                             <button type="button" class="btn" @onclick="() => ActOneAsync(d)" disabled="@_busy">
                                                 <Icon Name="@ActionText.Icon(d.Recommended)" />@L.Verb(d.Recommended)
                                             </button>
+                                            <span class="dor__why">@L["dor.why." + d.Recommended]</span>
                                         </div>
                                     </td>
                                 </tr>
@@ -192,6 +197,7 @@
     private readonly HashSet<int> _hidden = [];
     private readonly SortState _sort = new("value");
     private int _minDays = 90;
+    private decimal _overlap;
     private bool _error;
     private bool _busy;
 
@@ -209,6 +215,9 @@
         try
         {
             _all = (await Inventory.GetDormantAsync(_minDays)).ToList();
+            // Today counts a dormant lot that will expire under expiry only; say how much that is.
+            var risk = await Insights.GetMoneyAtRiskAsync();
+            _overlap = _minDays == 90 ? Math.Max(0, Math.Round(_all.Sum(d => d.Value) - risk.Dormant)) : 0;
             _hidden.Clear();
             _selected.RemoveWhere(id => _all.All(d => d.Product.Id != id));
             _families = _all.Select(d => d.Product.Family).Distinct().OrderBy(f => L.Family(f), StringComparer.Ordinal).ToList();
@@ -300,13 +309,6 @@
             return top is null ? "" : L.F("dor.family.summary", top.Label, L.Money(top.Value));
         }
     }
-
-    private static string WhyChip(ActionKind k) => k switch
-    {
-        ActionKind.Promote => "chip--ok",
-        ActionKind.ReturnToWholesaler => "chip--info",
-        _ => "chip--warning",
-    };
 
     private List<DormantItem> SelectedRows => _rows.Where(r => _selected.Contains(r.Product.Id)).ToList();
 

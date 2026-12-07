@@ -156,7 +156,7 @@
 }
 
 .drawer__lots td {
-    block-size: 36px;
+    block-size: 44px;
 }
 
 .drawer__lots th {
@@ -164,9 +164,7 @@
 }
 
 .drawer__w {
-    max-inline-size: 140px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
 }
 
 .drawer__foot {

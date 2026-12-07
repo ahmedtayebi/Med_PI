@@ -250,10 +250,14 @@
             .Take(FeatureCount)
             .ToList();
 
-        // Daily columns for 30 days, weekly beyond.
+        // Daily columns for 30 days, weekly beyond. Weeks are counted back from today so the last bar is a
+        // full week, not a partial one that reads as a slump; a partial oldest week is dropped.
         _groups = _days <= 30
             ? daily.Select(d => (d.Date, (IReadOnlyList<SalesDay>)new List<SalesDay> { d })).ToList()
-            : daily.GroupBy(d => (d.Date.DayNumber - daily[0].Date.DayNumber) / 7)
+            : daily.GroupBy(d => (daily[^1].Date.DayNumber - d.Date.DayNumber) / 7)
+                .Where(g => g.Count() == 7)
+                .OrderByDescending(g => g.Key)
+                .Select(g => g.OrderBy(d => d.Date))
                 .Select(g => (g.First().Date, (IReadOnlyList<SalesDay>)g.ToList()))
                 .ToList();
         _ramadan = _groups.Select((g, i) => (g, i))

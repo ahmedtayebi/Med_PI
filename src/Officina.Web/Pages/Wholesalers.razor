@@ -152,7 +152,7 @@
                                 <td class="num">@L.Int(s.Stockouts)</td>
                                 <td class="num"><Money Value="s.Purchases" Size="Money.MoneySize.Xs" /></td>
                                 <td class="num"><Money Value="s.MissedMargin" Size="Money.MoneySize.Xs" Class="@(s == worst ? "t-danger" : null)" /></td>
-                                <td>
+                                <td class="whs__ret">
                                     @if (s.Wholesaler.ReturnWindowDays > 0)
                                     {
                                         <span>@L.F("whs.returns.days", L.Days(s.Wholesaler.ReturnWindowDays))</span>
@@ -181,7 +181,7 @@
                 }
                 else
                 {
-                    <BarList Items="MissingBars(cur)" IsMoney="false" Numbered="true" Fill="var(--src-expiry)" OnPick="b => Drawer.Open((int)b.Tag!)" />
+                    <BarList Items="MissingBars(cur)" IsMoney="false" Numbered="true" Fill="var(--ink-3)" OnPick="b => Drawer.Open((int)b.Tag!)" />
                 }
             </section>
         }
