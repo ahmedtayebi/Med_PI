@@ -1,0 +1,292 @@
+@* Fiche produit: a side drawer reachable from anywhere (rows, scanner, command bar). Native <dialog> for focus trapping and Esc. *@
+@inherits LocalizedComponent
+@inject DrawerService Drawer
+@inject IInventoryService Inventory
+@inject ISalesService Sales
+@inject ISupplierService Suppliers
+@inject IInsightService Insights
+@inject ActionRunner Runner
+@inject BrowserInterop Browser
+@inject IClock Clock
+
+<dialog class="drawer" @ref="_dialog" @onclose="OnClosed" @onclick="Drawer.Close" aria-labelledby="drawer-title">
+    <div class="drawer__panel" @onclick:stopPropagation="true">
+        <header class="drawer__head">
+            <div class="drawer__heading">
+                <span class="drawer__kicker-row">
+                    <span class="meta">@L["drw.title"]</span>
+                    @if (Drawer.FromScan)
+                    {
+                        <span class="chip chip--ok"><Icon Name="barcode" Size="14" />@L["drw.scanned"]</span>
+                    }
+                </span>
+                @if (_product is not null)
+                {
+                    <h2 id="drawer-title" class="drawer__title">@_product.Name</h2>
+                    <p class="drawer__pack">@_product.Pack · <span class="ltr">@_product.Barcode</span></p>
+                }
+                else
+                {
+                    <h2 id="drawer-title" class="sr-only">@L["drw.loading"]</h2>
+                    <span class="sk" style="block-size: 22px; inline-size: 70%"></span>
+                    <span class="sk" style="block-size: 14px; inline-size: 45%; margin-block-start: 8px"></span>
+                }
+            </div>
+            <button type="button" class="btn btn--icon drawer__close" @onclick="Drawer.Close" aria-label="@L["drw.close"]">
+                <Icon Name="close" Size="18" />
+            </button>
+        </header>
+
+        @if (_product is { } p)
+        {
+            <div class="drawer__body">
+                <div class="drawer__tags">
+                    <span class="chip">@L.Kind(p.Kind)</span>
+                    <span class="chip">@L.Family(p.Family)</span>
+                    <span class="chip @(p.Reimbursable ? "chip--info" : null)">@(p.Reimbursable ? L["drw.reimb.yes"] : L["drw.reimb.no"])</span>
+                </div>
+
+                @if (_risk > 0)
+                {
+                    <p class="drawer__risk"><span class="mark mark--expiry" aria-hidden="true"></span>@L.F("drw.risk", L.Money(_risk))</p>
+                }
+
+                <dl class="facts">
+                    <div><dt>@L["drw.stock"]</dt><dd><span class="facts__big num">@L.Int(_stock)</span> <span class="t-2">@(_velocity > 0 ? L.F("drw.days", L.Days((int)Math.Round(_stock / _velocity))) : "")</span></dd></div>
+                    <div><dt>@L["drw.velocity"]</dt><dd><span class="facts__big num">@L.F("common.perday", L.Dec(_velocity, 1))</span></dd></div>
+                    <div><dt>@L["drw.price"]</dt><dd><Money Value="p.Price" Size="Money.MoneySize.Md" /></dd></div>
+                    <div><dt>@L["drw.margin"]</dt><dd><Money Value="p.UnitMargin" Size="Money.MoneySize.Md" /> <span class="t-2 num">@L.Pct((double)p.MarginRate)</span></dd></div>
+                    <div><dt>@L["drw.cost"]</dt><dd><Money Value="p.Cost" Size="Money.MoneySize.Sm" /></dd></div>
+                    <div><dt>@L["drw.lastSale"]</dt><dd>@(_lastSale is { } ls ? L.Ago(Clock.Today.DayNumber - ls.DayNumber) : L["drw.never"])</dd></div>
+                    <div class="facts__wide"><dt>@L["drw.wholesaler"]</dt><dd>@(_wholesaler?.Name ?? "—")</dd></div>
+                </dl>
+
+                <section class="drawer__section" aria-labelledby="drawer-lots">
+                    <h3 id="drawer-lots" class="drawer__h">@L["drw.lots"]</h3>
+                    @if (_lots.Count == 0)
+                    {
+                        <p class="meta">@L["drw.noLots"]</p>
+                    }
+                    else
+                    {
+                        <table class="table drawer__lots">
+                            <thead>
+                                <tr>
+                                    <th scope="col">@L["exp.col.lot"]</th>
+                                    <th scope="col">@L["exp.col.expiry"]</th>
+                                    <th scope="col" class="num">@L["exp.col.qty"]</th>
+                                    <th scope="col">@L["exp.col.wholesaler"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var lot in _lots)
+                                {
+                                    var left = lot.Expiry.DayNumber - Clock.Today.DayNumber;
+                                    <tr>
+                                        <td class="ltr">@lot.BatchNumber</td>
+                                        <td>
+                                            <span class="num">@Format.Expiry(lot.Expiry)</span>
+                                            <span class="chip @(left < 0 ? "chip--danger" : left <= 90 ? "chip--warning" : null)">@L.DaysLeft(left)</span>
+                                        </td>
+                                        <td class="num">@L.Int(lot.Quantity)</td>
+                                        <td class="drawer__w">@(_wholesalers.FirstOrDefault(w => w.Id == lot.WholesalerId)?.Name)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </section>
+
+                <section class="drawer__section">
+                    <ChartFrame Id="drawer-hist" Title="@L["drw.history"]" Summary="@HistorySummary">
+                        <ChildContent>
+                            <ColumnChart Values="_months.Select(m => (double)m.Units).ToList()"
+                                         Labels="_months.Select(m => L.Month(m.Month, shortForm: true)).ToList()"
+                                         Highlight="BestMonthIndex" />
+                        </ChildContent>
+                        <Table>
+                            <table class="table">
+                                <thead><tr><th scope="col">@L["sal.period"]</th><th scope="col" class="num">@L["sal.col.units"]</th></tr></thead>
+                                <tbody>
+                                    @foreach (var m in _months)
+                                    {
+                                        <tr><td>@L.MonthYear(m.Year, m.Month)</td><td class="num">@L.Int(m.Units)</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </Table>
+                    </ChartFrame>
+                </section>
+            </div>
+
+            <footer class="drawer__foot">
+                <button type="button" class="btn btn--primary btn--lg" @onclick="PromoteAsync" disabled="@_busy">
+                    <Icon Name="promote" />@L.Verb(ActionKind.Promote)
+                </button>
+                <button type="button" class="btn btn--lg" @onclick="OrderAsync" disabled="@_busy">
+                    <Icon Name="reorder" />@L.Verb(ActionKind.Reorder)
+                </button>
+            </footer>
+        }
+    </div>
+</dialog>
+
+@code {
+    private ElementReference _dialog;
+    private int? _shownId;
+    private bool _open;
+    private bool _busy;
+    private Product? _product;
+    private int _stock;
+    private double _velocity;
+    private DateOnly? _lastSale;
+    private decimal _risk;
+    private Wholesaler? _wholesaler;
+    private IReadOnlyList<Wholesaler> _wholesalers = [];
+    private List<Lot> _lots = [];
+    private IReadOnlyList<MonthUnits> _months = [];
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Drawer.Changed += OnDrawerChanged;
+    }
+
+    private async void OnDrawerChanged()
+    {
+        await InvokeAsync(async () =>
+        {
+            if (Drawer.ProductId is { } id)
+            {
+                if (_shownId != id)
+                {
+                    _shownId = id;
+                    _product = null;
+                    StateHasChanged();
+                    if (!_open)
+                    {
+                        _open = true;
+                        await Browser.ShowDialogAsync(_dialog);
+                    }
+
+                    await LoadAsync(id);
+                }
+            }
+            else if (_open)
+            {
+                _open = false;
+                _shownId = null;
+                await Browser.CloseDialogAsync(_dialog);
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private async Task LoadAsync(int id)
+    {
+        try
+        {
+            var product = await Inventory.GetProductAsync(id);
+            if (product is null || _shownId != id)
+            {
+                return;
+            }
+
+            _wholesalers = await Suppliers.GetWholesalersAsync();
+            _wholesaler = _wholesalers.FirstOrDefault(w => w.Id == product.PrimaryWholesalerId);
+            _lots = (await Inventory.GetLotsAsync(id)).OrderBy(l => l.Expiry).ToList();
+            _stock = _lots.Sum(l => l.Quantity);
+            _velocity = await Sales.GetVelocityAsync(id, 90);
+            _lastSale = await Sales.GetLastSaleAsync(id);
+            _months = await Sales.GetProductMonthsAsync(id, 12);
+            var expiring = await Inventory.GetExpiringLotsAsync(180);
+            _risk = expiring.Where(x => x.Product.Id == id).Sum(x => x.ValueAtRisk);
+            _product = product;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Drawer.Close();
+        }
+    }
+
+    private int? BestMonthIndex
+    {
+        get
+        {
+            if (_months.Count == 0 || _months.All(m => m.Units == 0))
+            {
+                return null;
+            }
+
+            var max = _months.Max(m => m.Units);
+            for (var i = 0; i < _months.Count; i++)
+            {
+                if (_months[i].Units == max)
+                {
+                    return i;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    private string HistorySummary => BestMonthIndex is { } b
+        ? L.F("drw.history.summary", L.Units(_months.Sum(m => m.Units)), L.MonthYear(_months[b].Year, _months[b].Month))
+        : L["drw.never"];
+
+    private void OnClosed()
+    {
+        _open = false;
+        _shownId = null;
+        Drawer.Close();
+    }
+
+    private async Task PromoteAsync()
+    {
+        if (_product is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        var item = new ActionItem
+        {
+            Id = $"promo-prod-{_product.Id}",
+            Kind = ActionKind.Promote,
+            Source = _risk > 0 ? RiskSource.Expiry : null,
+            Stake = _risk,
+            DaysLeft = 0,
+            ProductId = _product.Id,
+            Product = _product,
+        };
+        await Runner.RunAsync([item], L["done.Promote"]);
+        _busy = false;
+    }
+
+    private async Task OrderAsync()
+    {
+        if (_product is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        var item = new ActionItem
+        {
+            Id = $"order-p-{_product.Id}",
+            Kind = ActionKind.Reorder,
+            Source = null,
+            Stake = 0,
+            DaysLeft = 0,
+            ProductId = _product.Id,
+            WholesalerId = _product.PrimaryWholesalerId,
+            Product = _product,
+        };
+        await Runner.RunAsync([item], L["done.Reorder"]);
+        _busy = false;
+    }
+
+    protected override void Dispose(bool disposing) => Drawer.Changed -= OnDrawerChanged;
+}

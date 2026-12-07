@@ -1,0 +1,274 @@
+@* Ctrl+K: product search plus canned questions (FR / AR / Darija). Clearly labelled as a demo. *@
+@inherits LocalizedComponent
+@using Officina.Core.Assistant
+@inject CommandBarService Bar
+@inject IInventoryService Inventory
+@inject AnswerBuilder Answers
+@inject DrawerService Drawer
+@inject NavigationManager Nav
+@inject BrowserInterop Browser
+
+<dialog class="cmd" @ref="_dialog" @onclose="OnClosed" @onclick="Bar.Close" aria-labelledby="cmd-label">
+    <div class="cmd__panel" @onclick:stopPropagation="true">
+        <div class="cmd__field">
+            <Icon Name="search" Size="18" Class="cmd__icon" />
+            <label id="cmd-label" for="cmd-input" class="sr-only">@L["cmd.label"]</label>
+            <input id="cmd-input" @ref="_input" class="cmd__input" type="text" autocomplete="off" spellcheck="false"
+                   data-accepts-scan
+                   role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list"
+                   aria-activedescendant="@(_options.Count > 0 ? $"cmd-opt-{_active}" : null)"
+                   placeholder="@L["cmd.placeholder"]" value="@_query"
+                   @oninput="OnInputAsync" @onkeydown="OnKeyDownAsync" />
+            <span class="chip chip--line cmd__badge" title="@L["cmd.demo"]">@L["cmd.demo.badge"]</span>
+        </div>
+
+        <div class="cmd__results" id="cmd-list" role="listbox" aria-label="@L["cmd.label"]">
+            @if (_answer is not null)
+            {
+                <section class="cmd__answer" aria-live="polite">
+                    <p class="cmd__group">@L["cmd.answer"] · @L["cmd.dialect." + _answer.Dialect]</p>
+                    <p class="cmd__answer-text">@_answer.Text</p>
+                </section>
+            }
+
+            @{ var index = 0; }
+            @if (string.IsNullOrWhiteSpace(_query))
+            {
+                <p class="cmd__group">@L["cmd.examples"]</p>
+                @foreach (var ex in DemoAssistant.Examples)
+                {
+                    var i = index++;
+                    <div id="cmd-opt-@i" role="option" aria-selected="@(i == _active ? "true" : "false")" class="cmd__opt @(i == _active ? "is-active" : null)"
+                         @onclick="() => RunExampleAsync(ex.Text)" @onmouseenter="() => _active = i">
+                        <Icon Name="info" Size="16" />
+                        <span class="cmd__opt-text" dir="auto">@ex.Text</span>
+                        <span class="meta-3">@L["cmd.dialect." + ex.Dialect]</span>
+                    </div>
+                }
+            }
+            else
+            {
+                @if (_answer is { } ans)
+                {
+                    var i = index++;
+                    <div id="cmd-opt-@i" role="option" aria-selected="@(i == _active ? "true" : "false")" class="cmd__opt @(i == _active ? "is-active" : null)"
+                         @onclick="() => Go(ans.Route)" @onmouseenter="() => _active = i">
+                        <Icon Name="arrow" Size="16" Class="flip-rtl" />
+                        <span class="cmd__opt-text">@L.F("cmd.open.screen", L[ans.ScreenKey])</span>
+                    </div>
+                }
+
+                @if (_products.Count > 0)
+                {
+                    <p class="cmd__group">@L["cmd.products"]</p>
+                    @foreach (var p in _products)
+                    {
+                        var i = index++;
+                        <div id="cmd-opt-@i" role="option" aria-selected="@(i == _active ? "true" : "false")" class="cmd__opt @(i == _active ? "is-active" : null)"
+                             @onclick="() => OpenProduct(p.Id)" @onmouseenter="() => _active = i">
+                            <ProductLockup Product="p" ShowCode="true" Class="grow" />
+                            <Money Value="p.Price" Size="Money.MoneySize.Xs" />
+                        </div>
+                    }
+                }
+                else if (_answer is null && !_searching)
+                {
+                    <p class="cmd__empty">@L.F("cmd.nothing", _query)</p>
+                }
+            }
+        </div>
+
+        <footer class="cmd__foot">
+            <span class="cmd__demo"><Icon Name="info" Size="14" />@L["cmd.demo"]</span>
+            <span class="cmd__keys"><kbd>↑</kbd><kbd>↓</kbd> @L["cmd.hint.move"] <kbd>↵</kbd> @L["cmd.hint.open"] <kbd>Esc</kbd> @L["cmd.hint.close"]</span>
+        </footer>
+    </div>
+</dialog>
+
+@code {
+    private ElementReference _dialog;
+    private ElementReference _input;
+    private bool _open;
+    private string _query = "";
+    private int _active;
+    private bool _searching;
+    private AssistantAnswer? _answer;
+    private IReadOnlyList<Product> _products = [];
+    private int _version;
+
+    /// <summary>Flat list of activatable options, in display order.</summary>
+    private List<Func<Task>> _options = [];
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Bar.Changed += OnBarChanged;
+        Ui.Changed += () => _ = RefreshAsync();
+        BuildOptions();
+    }
+
+    private async void OnBarChanged()
+    {
+        await InvokeAsync(async () =>
+        {
+            if (Bar.IsOpen && !_open)
+            {
+                _open = true;
+                _query = Bar.Seed ?? "";
+                _active = 0;
+                await RefreshAsync();
+                await Browser.ShowDialogAsync(_dialog);
+                await Browser.FocusAsync(_input);
+            }
+            else if (!Bar.IsOpen && _open)
+            {
+                _open = false;
+                await Browser.CloseDialogAsync(_dialog);
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private void OnClosed()
+    {
+        _open = false;
+        Bar.Close();
+    }
+
+    private async Task OnInputAsync(ChangeEventArgs e)
+    {
+        _query = e.Value?.ToString() ?? "";
+        _active = 0;
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        var version = ++_version;
+        var q = _query.Trim();
+        if (q.Length == 0)
+        {
+            _answer = null;
+            _products = [];
+            BuildOptions();
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        _searching = true;
+        try
+        {
+            var answerTask = Answers.AnswerAsync(q);
+            var productsTask = Inventory.SearchAsync(q, 7);
+            var answer = await answerTask;
+            var products = await productsTask;
+            if (version != _version)
+            {
+                return; // a newer keystroke won
+            }
+
+            _answer = answer;
+            _products = products;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _answer = null;
+            _products = [];
+        }
+        finally
+        {
+            _searching = false;
+        }
+
+        BuildOptions();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void BuildOptions()
+    {
+        var list = new List<Func<Task>>();
+        if (string.IsNullOrWhiteSpace(_query))
+        {
+            foreach (var ex in DemoAssistant.Examples)
+            {
+                var text = ex.Text;
+                list.Add(() => RunExampleAsync(text));
+            }
+        }
+        else
+        {
+            if (_answer is not null)
+            {
+                var route = _answer.Route;
+                list.Add(() => { Go(route); return Task.CompletedTask; });
+            }
+
+            foreach (var p in _products)
+            {
+                var id = p.Id;
+                list.Add(() => { OpenProduct(id); return Task.CompletedTask; });
+            }
+        }
+
+        _options = list;
+        if (_active >= _options.Count)
+        {
+            _active = Math.Max(0, _options.Count - 1);
+        }
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown":
+                _active = _options.Count == 0 ? 0 : (_active + 1) % _options.Count;
+                await Browser.ScrollIntoViewAsync($"#cmd-opt-{_active}");
+                break;
+            case "ArrowUp":
+                _active = _options.Count == 0 ? 0 : (_active - 1 + _options.Count) % _options.Count;
+                await Browser.ScrollIntoViewAsync($"#cmd-opt-{_active}");
+                break;
+            case "Enter":
+                if (_query.Trim() is { Length: >= 8 } code && code.All(char.IsDigit))
+                {
+                    var product = await Inventory.FindByBarcodeAsync(code);
+                    if (product is not null)
+                    {
+                        OpenProduct(product.Id);
+                        return;
+                    }
+                }
+
+                if (_active < _options.Count)
+                {
+                    await _options[_active]();
+                }
+
+                break;
+        }
+    }
+
+    private async Task RunExampleAsync(string text)
+    {
+        _query = text;
+        _active = 0;
+        await RefreshAsync();
+        await Browser.FocusAsync(_input);
+    }
+
+    private void Go(string route)
+    {
+        Bar.Close();
+        Nav.NavigateTo(route);
+    }
+
+    private void OpenProduct(int id)
+    {
+        Bar.Close();
+        Drawer.Open(id);
+    }
+
+    protected override void Dispose(bool disposing) => Bar.Changed -= OnBarChanged;
+}
