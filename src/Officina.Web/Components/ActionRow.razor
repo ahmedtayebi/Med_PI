@@ -1,0 +1,48 @@
+@* One row of the ranked action board: what, why, how much, by when, and the verb. *@
+@inherits LocalizedComponent
+@inject DrawerService Drawer
+
+<li class="arow @(IsNew ? "is-new" : null) @(Leaving ? "is-leaving" : null)" data-id="@Item.Id">
+    <span class="mark @ActionText.MarkClass(Item) arow__mark" aria-hidden="true"></span>
+    <div class="arow__what">
+        <span class="arow__line">
+            @if (Item.Product is { } p)
+            {
+                <button type="button" class="arow__title arow__link" @onclick="() => Drawer.Open(p.Id)" aria-label="@L.F("common.open.sheet", p.Name)">@L.Title(Item)</button>
+            }
+            else
+            {
+                <span class="arow__title">@L.Title(Item)</span>
+            }
+            @if (L.Subtitle(Item) is { } sub)
+            {
+                <span class="arow__sub">@sub</span>
+            }
+        </span>
+        <span class="arow__why">@L.Detail(Item, Today)</span>
+    </div>
+    <div class="arow__stake">
+        <Money Value="Item.Stake" Size="Money.MoneySize.Md" />
+        <span class="arow__due @(Item.DaysLeft <= 7 ? "is-soon" : null)" title="@L.F("today.deadline.label", L.Deadline(Item))">
+            @if (IsNew)
+            {
+                <span class="chip chip--ok">@L["today.queue.new"]</span>
+            }
+            @L.Deadline(Item)
+        </span>
+    </div>
+    <div class="arow__act">
+        <button type="button" class="btn btn--primary" @onclick="() => OnAct.InvokeAsync(Item)" disabled="@Leaving">
+            <Icon Name="@ActionText.Icon(Item.Kind)" Class="@(Item.Kind == ActionKind.ReturnToWholesaler ? null : "flip-rtl")" />
+            @L.Verb(Item)
+        </button>
+    </div>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public ActionItem Item { get; set; } = default!;
+    [Parameter] public DateOnly Today { get; set; }
+    [Parameter] public bool IsNew { get; set; }
+    [Parameter] public bool Leaving { get; set; }
+    [Parameter] public EventCallback<ActionItem> OnAct { get; set; }
+}

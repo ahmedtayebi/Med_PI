@@ -1,0 +1,76 @@
+.today {
+    gap: var(--sp-5);
+}
+
+.risk {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: var(--sp-7);
+    align-items: start;
+}
+
+.risk__head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+}
+
+.risk__figure {
+    margin-block: var(--sp-2) var(--sp-1);
+    line-height: 1;
+}
+
+.risk__figure ::deep .money {
+    transition: color var(--dur-2) var(--ease-out);
+}
+
+.risk__figure ::deep .money.is-changing .money__n {
+    color: var(--accent);
+}
+
+.risk__trend {
+    color: var(--ink-2);
+    font-size: var(--fs-sm);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-3);
+}
+
+.risk__handled {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.risk__break {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    padding-block-start: 2px;
+}
+
+.risk__note {
+    color: var(--ink-3);
+    font-size: var(--fs-xs);
+}
+
+.queue__list {
+    overflow: hidden;
+}
+
+.queue__sk {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px var(--sp-4);
+    border-block-end: var(--hair) solid var(--rule);
+}
+
+@media (max-width: 1100px) {
+    .risk {
+        grid-template-columns: 1fr;
+        row-gap: var(--sp-4);
+    }
+}

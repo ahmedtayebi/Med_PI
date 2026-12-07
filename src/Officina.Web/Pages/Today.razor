@@ -1,0 +1,203 @@
+@page "/"
+@inherits LocalizedComponent
+@inject IInsightService Insights
+@inject IActionService Actions
+@inject ActionRunner Runner
+@inject IClock Clock
+
+<PageTitle>@L["today.title"] · Officina</PageTitle>
+
+<div class="page today">
+    <header class="page-head">
+        <div>
+            <h1 tabindex="-1">@L["today.title"]</h1>
+        </div>
+    </header>
+
+    @if (_error)
+    {
+        <ErrorState OnRetry="LoadAsync" />
+    }
+    else if (_risk is null)
+    {
+        <section class="encadre risk" aria-busy="true" aria-label="@L["state.loading"]">
+            <div class="risk__head">
+                <span class="sk" style="inline-size: 160px; block-size: 18px"></span>
+                <span class="sk" style="inline-size: 340px; block-size: 64px; margin-block: 10px"></span>
+                <span class="sk" style="inline-size: 220px; block-size: 14px"></span>
+            </div>
+            <div class="risk__break">
+                <span class="sk" style="block-size: 14px"></span>
+                <span class="sk" style="block-size: 38px"></span>
+                <span class="sk" style="block-size: 38px"></span>
+                <span class="sk" style="block-size: 38px"></span>
+            </div>
+        </section>
+        <section class="queue" aria-hidden="true">
+            <div class="section-head"><span class="sk" style="inline-size: 180px; block-size: 18px"></span></div>
+            <div class="panel">
+                @for (var i = 0; i < 6; i++)
+                {
+                    <div class="queue__sk"><span class="sk" style="block-size: 16px; inline-size: 40%"></span><span class="sk" style="block-size: 12px; inline-size: 65%"></span></div>
+                }
+            </div>
+        </section>
+    }
+    else
+    {
+        <section class="encadre risk" aria-labelledby="risk-title">
+            <div class="risk__head">
+                <h2 id="risk-title" class="encadre__title">@L["today.risk.title"]</h2>
+                <p class="risk__figure" aria-live="polite">
+                    <Money Value="DisplayedTotal" Size="Money.MoneySize.Display" Class="@(_pulse ? "is-changing" : null)" />
+                </p>
+                <p class="risk__trend">
+                    @Trend
+                    @if (Runner.HandledCount > 0)
+                    {
+                        <span class="risk__handled"><Icon Name="check" Size="14" />@L.F("today.risk.handled", L.Money(Runner.HandledStake))</span>
+                    }
+                </p>
+            </div>
+            <div class="risk__break">
+                <BreakdownBar Segments="Segments" Id="risk-bd" />
+                <p class="risk__note">@L["today.risk.note"]</p>
+            </div>
+        </section>
+
+        <section class="queue" aria-labelledby="queue-title">
+            <div class="section-head">
+                <h2 id="queue-title">@L["today.queue.title"]</h2>
+                @if (_queue.Count > 0)
+                {
+                    <span class="meta">@L.F("today.queue.meta", L.Actions(_queue.Count), L.Money(_queue.Sum(q => q.Stake)))</span>
+                }
+            </div>
+
+            @if (_queue.Count == 0)
+            {
+                <div class="state">
+                    <h3>@L["today.queue.empty.title"]</h3>
+                    <p>@L["today.queue.empty.body"]</p>
+                    <a class="btn" href="commande">@L["nav.reorder"]</a>
+                </div>
+            }
+            else
+            {
+                <ol class="panel queue__list">
+                    @foreach (var item in _queue)
+                    {
+                        <ActionRow @key="item.Id" Item="item" Today="Clock.Today" IsNew="_new.Contains(item.Id)"
+                                   Leaving="_leaving.Contains(item.Id)" OnAct="ActAsync" />
+                    }
+                </ol>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private MoneyAtRisk? _risk;
+    private List<ActionItem> _queue = [];
+    private readonly HashSet<string> _new = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _leaving = new(StringComparer.Ordinal);
+    private decimal _optimisticDelta;
+    private bool _error;
+    private bool _pulse;
+    private const int QueueSize = 6;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Actions.Changed += OnActionsChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = false;
+        try
+        {
+            var riskTask = Insights.GetMoneyAtRiskAsync();
+            var queueTask = Insights.GetTodayActionsAsync(QueueSize);
+            _risk = await riskTask;
+            var fresh = (await queueTask).ToList();
+            if (_queue.Count > 0)
+            {
+                // Gate-board rule: rows keep identity; newcomers stay marked until the next change.
+                _new.Clear();
+                foreach (var f in fresh.Where(f => _queue.All(q => q.Id != f.Id)))
+                {
+                    _new.Add(f.Id);
+                }
+            }
+
+            _queue = fresh;
+            _optimisticDelta = 0;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = true;
+        }
+    }
+
+    private decimal DisplayedTotal => Math.Max(0, (_risk?.Total ?? 0) - _optimisticDelta);
+
+    private string Trend
+    {
+        get
+        {
+            if (_risk is null)
+            {
+                return "";
+            }
+
+            var delta = _risk.Total - _risk.TotalLastWeek;
+            if (Math.Abs(delta) < 500)
+            {
+                return L["today.risk.trend.flat"];
+            }
+
+            return delta > 0
+                ? L.F("today.risk.trend.up", L.Money(delta))
+                : L.F("today.risk.trend.down", L.Money(-delta));
+        }
+    }
+
+    private IReadOnlyList<BreakdownBar.Segment> Segments => _risk is null
+        ? []
+        :
+        [
+            new("expiry", L.Source(RiskSource.Expiry), L.F("source.Expiry.detail", L.Lots(_risk.ExpiryLots)), _risk.Expiry, "peremptions"),
+            new("dormant", L.Source(RiskSource.Dormant), L.F("source.Dormant.detail", L.Products(_risk.DormantProducts)), _risk.Dormant, "stock-dormant"),
+            new("claims", L.Source(RiskSource.Claims), L.F("source.Claims.detail", L.Batches(_risk.ClaimBatches)), _risk.Claims, "remboursements"),
+        ];
+
+    private async Task ActAsync(ActionItem item)
+    {
+        // Optimistic: the row slides out and the figure drops at once.
+        _leaving.Add(item.Id);
+        if (item.Source is not null)
+        {
+            _optimisticDelta += item.Stake;
+            _pulse = true;
+        }
+
+        StateHasChanged();
+        await Task.Delay(200);
+        var ok = await Runner.RunAsync([item], Runner.DoneMessage([item]));
+        _leaving.Remove(item.Id);
+        _pulse = false;
+        if (!ok)
+        {
+            _optimisticDelta = 0;
+        }
+    }
+
+    private async void OnActionsChanged()
+    {
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    protected override void Dispose(bool disposing) => Actions.Changed -= OnActionsChanged;
+}

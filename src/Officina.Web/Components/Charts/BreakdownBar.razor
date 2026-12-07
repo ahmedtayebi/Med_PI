@@ -1,0 +1,40 @@
+@* One proportional bar of the three sources of loss, with direct labels and links. *@
+@inherits LocalizedComponent
+
+<figure class="bd" aria-labelledby="@($"{Id}-cap")">
+    <figcaption id="@($"{Id}-cap")" class="sr-only">@L["today.risk.bar"]: @Summary</figcaption>
+    <div class="bd__bar" aria-hidden="true">
+        @foreach (var s in Segments.Where(s => s.Amount > 0))
+        {
+            <span class="bd__seg bd__seg--@s.Key" style="flex-grow: @Share(s).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)"></span>
+        }
+    </div>
+    <ul class="bd__legend">
+        @foreach (var s in Segments)
+        {
+            <li>
+                <a class="bd__row" href="@s.Href">
+                    <span class="mark mark--@s.Key" aria-hidden="true"></span>
+                    <span class="bd__label">
+                        <span class="bd__name">@s.Label</span>
+                        <span class="bd__detail">@s.Detail</span>
+                    </span>
+                    <span class="bd__share num">@L.Pct(Share(s))</span>
+                    <Money Value="s.Amount" Size="Money.MoneySize.Md" Class="bd__amount" />
+                    <Icon Name="chevron" Size="16" Class="bd__go flip-rtl" />
+                </a>
+            </li>
+        }
+    </ul>
+</figure>
+
+@code {
+    public sealed record Segment(string Key, string Label, string Detail, decimal Amount, string Href);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Segment> Segments { get; set; } = [];
+    [Parameter] public string Id { get; set; } = "bd";
+
+    private decimal Total => Segments.Sum(s => s.Amount);
+    private double Share(Segment s) => Total == 0 ? 0 : (double)(s.Amount / Total);
+    private string Summary => string.Join(" ; ", Segments.Select(s => $"{s.Label} {L.Money(s.Amount)} ({L.Pct(Share(s))})"));
+}
