@@ -1,0 +1,119 @@
+/* Each row is its own grid with fixed tracks, so columns align without display: contents
+   (which drops list semantics in older browsers). */
+.bars {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    --bars-cols: minmax(0, 1.4fr) minmax(3rem, 1fr) 7.5rem max-content;
+}
+
+.bars--ranked {
+    --bars-cols: 1.75rem minmax(0, 1.4fr) minmax(3rem, 1fr) 7.5rem max-content;
+}
+
+.bars__row {
+    display: grid;
+    grid-template-columns: var(--bars-cols);
+    column-gap: var(--sp-3);
+    align-items: center;
+    padding-block: 7px;
+    border-block-end: var(--hair) solid var(--rule);
+    min-block-size: 40px;
+}
+
+.bars__row:last-child {
+    border-block-end: 0;
+}
+
+.bars__rank {
+    color: var(--ink-3);
+    font-size: var(--fs-xs);
+    text-align: end;
+}
+
+.bars__label {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    min-inline-size: 0;
+}
+
+.bars__name,
+.bars__pick {
+    font-weight: 560;
+    color: var(--ink);
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    unicode-bidi: plaintext;
+    text-align: start;
+}
+
+.bars__pick {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    font-weight: 560;
+    cursor: pointer;
+}
+
+.bars__pick:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.bars__sub {
+    color: var(--ink-2);
+    font-size: var(--fs-xs);
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bars__fill {
+    display: block;
+    block-size: 10px;
+    background: var(--bars-fill);
+    border-start-end-radius: var(--r-1);
+    border-end-end-radius: var(--r-1);
+    min-inline-size: 2px;
+    transition: inline-size var(--dur-3) var(--ease-out);
+}
+
+.bars__value {
+    text-align: end;
+    white-space: nowrap;
+}
+
+.bars__extra {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.bars__row.is-hl {
+    background: var(--accent-tint);
+    box-shadow: -8px 0 0 var(--accent-tint), 8px 0 0 var(--accent-tint);
+}
+
+@media (max-width: 900px) {
+    .bars,
+    .bars--ranked {
+        --bars-cols: minmax(0, 1fr) auto;
+    }
+
+    .bars__rank,
+    .bars__track {
+        display: none;
+    }
+
+    .bars__extra {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+        padding-block-start: 4px;
+    }
+}

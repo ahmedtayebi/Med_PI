@@ -1,0 +1,348 @@
+@page "/ventes"
+@inherits LocalizedComponent
+@inject ISalesService SalesData
+@inject IActionService Actions
+@inject ActionRunner Runner
+@inject DrawerService Drawer
+@inject IClock Clock
+
+<PageTitle>@L["sal.title"] · Officina</PageTitle>
+
+<div class="page sal">
+    <header class="page-head">
+        <div>
+            <h1 tabindex="-1">@L["sal.title"]</h1>
+            <p class="page-sub">@L["sal.sub"]</p>
+        </div>
+        <div class="page-head__tools">
+            <span class="meta" id="sal-period">@L["sal.period"]</span>
+            <div class="seg" role="radiogroup" aria-labelledby="sal-period">
+                @foreach (var p in Periods)
+                {
+                    <button type="button" role="radio" aria-checked="@(_days == p ? "true" : "false")" @onclick="() => SetPeriodAsync(p)">@L[$"sal.period.{p}"]</button>
+                }
+            </div>
+        </div>
+    </header>
+
+    @if (_error)
+    {
+        <ErrorState OnRetry="LoadAsync" />
+    }
+    else if (_daily is null)
+    {
+        <section class="encadre" aria-busy="true" aria-label="@L["state.loading"]">
+            <span class="sk" style="inline-size: 60%; block-size: 30px"></span>
+            <span class="sk" style="inline-size: 45%; block-size: 16px; margin-block-start: 12px"></span>
+        </section>
+        <div class="panel panel--pad" aria-hidden="true"><span class="sk" style="block-size: 220px"></span></div>
+        <div class="duo" aria-hidden="true"><span class="sk" style="block-size: 240px"></span><span class="sk" style="block-size: 240px"></span></div>
+    }
+    else
+    {
+        <section class="encadre statement" aria-labelledby="sal-lede">
+            <div class="statement__text">
+                <p class="statement__lede" id="sal-lede">
+                    <Phrase Template="@L["sal.encadre"]" Args="[PeriodLabel, _margin, _revenue]" Size="Money.MoneySize.Md" />
+                </p>
+                <p class="statement__sub">@L.F("sal.encadre.para", L.Pct(_paraRevenueShare), L.Pct(_paraMarginShare))</p>
+            </div>
+            @if (_featured.Count > 0)
+            {
+                <div class="statement__act">
+                    <button type="button" class="btn btn--primary btn--lg" @onclick="FeatureAsync" disabled="@_busy">
+                        <Icon Name="promote" />@L.F("sal.cta", _featured.Count)
+                    </button>
+                </div>
+            }
+        </section>
+
+        <ChartFrame Id="sal-split" Title="@L["sal.split.title"]" Summary="@L.F("sal.split.summary", L.Pct(_reimbShare))">
+            <ChildContent>
+                <StackedColumns Categories="Cats" ShortCategories="CatsShort" Series="SeriesList" LabelEvery="@LabelEvery"
+                                Band="_ramadan" BandLabel="@L["sal.ramadan"]" H="200" />
+            </ChildContent>
+            <Legend>
+                @foreach (var s in SeriesList)
+                {
+                    <span class="lg"><span class="lg__sw" style="background: @s.Color"></span>@s.Name</span>
+                }
+            </Legend>
+            <Table>
+                <table class="table">
+                    <caption class="sr-only">@L["sal.split.title"]</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["sal.period"]</th>
+                            @foreach (var s in SeriesList)
+                            {
+                                <th scope="col" class="num">@s.Name</th>
+                            }
+                            <th scope="col" class="num">@L["common.total"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Cats.Count; i++)
+                        {
+                            var idx = i;
+                            <tr>
+                                <th scope="row">@Cats[idx]</th>
+                                @foreach (var s in SeriesList)
+                                {
+                                    <td class="num"><Money Value="s.Values[idx]" Size="Money.MoneySize.Xs" /></td>
+                                }
+                                <td class="num"><Money Value="SeriesList.Sum(s => s.Values[idx])" Size="Money.MoneySize.Xs" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </Table>
+        </ChartFrame>
+
+        <div class="duo">
+            <ChartFrame Id="sal-heat" Title="@L["sal.heat.title"]" Summary="@HeatSummary">
+                <ChildContent>
+                    <Heatmap Cells="_heat" />
+                </ChildContent>
+                <Table>
+                    <table class="table">
+                        <caption class="sr-only">@L["sal.heat.title"]</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col"><span class="sr-only">@L["sal.period"]</span></th>
+                                @foreach (var h in HeatHours)
+                                {
+                                    <th scope="col" class="num">@L.F("common.hour", h)</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var d in Heatmap.Days)
+                            {
+                                <tr>
+                                    <th scope="row">@L.Day(d)</th>
+                                    @foreach (var h in HeatHours)
+                                    {
+                                        <td class="num">@L.Compact(_heat.FirstOrDefault(c => c.Day == d && c.Hour == h)?.Revenue ?? 0)</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </Table>
+            </ChartFrame>
+
+            <ChartFrame Id="sal-rank" Title="@L["sal.rank.title"]" Summary="@L.F("sal.rank.summary", L.Pct(_top10Share))">
+                <ChildContent>
+                    <BarList Items="RankBars" Numbered="true" Fill="var(--ser-1)" OnPick="b => Drawer.Open((int)b.Tag!)" />
+                </ChildContent>
+                <Table>
+                    <table class="table">
+                        <caption class="sr-only">@L["sal.rank.title"]</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["exp.col.product"]</th>
+                                <th scope="col" class="num">@L["sal.col.units"]</th>
+                                <th scope="col" class="num">@L["sal.col.revenue"]</th>
+                                <th scope="col" class="num">@L["sal.col.margin"]</th>
+                                <th scope="col" class="num">@L["sal.col.rate"]</th>
+                                <th scope="col" class="num">@L["sal.col.share"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in _rank.Take(RankShown))
+                            {
+                                <tr>
+                                    <th scope="row" class="wrap">@r.Product.Name</th>
+                                    <td class="num">@L.Int(r.Units)</td>
+                                    <td class="num"><Money Value="r.Revenue" Size="Money.MoneySize.Xs" /></td>
+                                    <td class="num"><Money Value="r.Margin" Size="Money.MoneySize.Xs" /></td>
+                                    <td class="num">@L.Pct(r.Revenue == 0 ? 0 : (double)(r.Margin / r.Revenue))</td>
+                                    <td class="num">@L.Pct(r.ShareOfMargin, 1)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </Table>
+            </ChartFrame>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly int[] Periods = [30, 90, 365];
+    private const int RankShown = 10;
+    private const int FeatureCount = 5;
+
+    private IReadOnlyList<SalesDay>? _daily;
+    private IReadOnlyList<HeatCell> _heat = [];
+    private IReadOnlyList<MarginRank> _rank = [];
+    private HashSet<int> _ramadan = [];
+    private List<MarginRank> _featured = [];
+    private int _days = 90;
+    private decimal _revenue;
+    private decimal _margin;
+    private double _reimbShare;
+    private double _paraRevenueShare;
+    private double _paraMarginShare;
+    private double _top10Share;
+    private bool _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Actions.Changed += OnActionsChanged;
+        await LoadAsync();
+    }
+
+    private async Task SetPeriodAsync(int days)
+    {
+        if (_days == days)
+        {
+            return;
+        }
+
+        _days = days;
+        _daily = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = false;
+        try
+        {
+            var to = Clock.Today;
+            var from = to.AddDays(-_days + 1);
+            var dailyTask = SalesData.GetDailyAsync(from, to);
+            var heatTask = SalesData.GetHeatmapAsync(from, to);
+            var rankTask = SalesData.GetMarginRankingAsync(from, to, 5000);
+            var daily = await dailyTask;
+            _heat = await heatTask;
+            _rank = await rankTask;
+            Compute(daily);
+            _daily = daily;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = true;
+        }
+    }
+
+    private void Compute(IReadOnlyList<SalesDay> daily)
+    {
+        _revenue = Math.Round(daily.Sum(d => d.Total));
+        _margin = Math.Round(daily.Sum(d => d.Margin));
+        _reimbShare = _revenue == 0 ? 0 : (double)(daily.Sum(d => d.Reimbursable) / _revenue);
+        var para = _rank.Where(r => r.Product.Kind == ProductKind.Parapharmacy).ToList();
+        var rankRevenue = _rank.Sum(r => r.Revenue);
+        var rankMargin = _rank.Sum(r => r.Margin);
+        _paraRevenueShare = rankRevenue == 0 ? 0 : (double)(para.Sum(r => r.Revenue) / rankRevenue);
+        _paraMarginShare = rankMargin == 0 ? 0 : (double)(para.Sum(r => r.Margin) / rankMargin);
+        _top10Share = _rank.Take(RankShown).Sum(r => r.ShareOfMargin);
+
+        // Parapharmacy with the best margin rate among products that actually sell.
+        var minUnits = Math.Max(3, _days / 15);
+        _featured = para
+            .Where(r => r.Units >= minUnits && !Actions.IsDone($"feature-{r.Product.Id}"))
+            .OrderByDescending(r => r.Revenue == 0 ? 0 : r.Margin / r.Revenue)
+            .ThenByDescending(r => r.Margin)
+            .Take(FeatureCount)
+            .ToList();
+
+        // Daily columns for 30 days, weekly beyond.
+        _groups = _days <= 30
+            ? daily.Select(d => (d.Date, (IReadOnlyList<SalesDay>)new List<SalesDay> { d })).ToList()
+            : daily.GroupBy(d => (d.Date.DayNumber - daily[0].Date.DayNumber) / 7)
+                .Select(g => (g.First().Date, (IReadOnlyList<SalesDay>)g.ToList()))
+                .ToList();
+        _ramadan = _groups.Select((g, i) => (g, i))
+            .Where(x => x.g.Days.Any(d => Officina.Core.Mock.Seasonality.IsRamadan(d.Date)))
+            .Select(x => x.i)
+            .ToHashSet();
+        _values =
+        [
+            _groups.Select(g => g.Days.Sum(d => d.Reimbursable)).ToList(),
+            _groups.Select(g => g.Days.Sum(d => d.NonReimbursableMedicine)).ToList(),
+            _groups.Select(g => g.Days.Sum(d => d.Parapharmacy)).ToList(),
+            _groups.Select(g => g.Days.Sum(d => d.Devices)).ToList(),
+        ];
+    }
+
+    private List<(DateOnly Start, IReadOnlyList<SalesDay> Days)> _groups = [];
+    private List<List<decimal>> _values = [];
+    private static readonly string[] SeriesKeys = ["Reimbursable", "NonReimbursable", "Parapharmacy", "Devices"];
+
+    // Labels are built at render time so a language switch needs no reload.
+    private List<string> Cats => _groups.Select(g => _days <= 30 ? L.DateShort(g.Start) : L.F("sal.week", L.DateShort(g.Start))).ToList();
+
+    private List<string> CatsShort => _groups
+        .Select(g => _days <= 30 ? g.Start.Day.ToString(System.Globalization.CultureInfo.InvariantCulture) : L.DateShort(g.Start))
+        .ToList();
+
+    private List<StackedColumns.Serie> SeriesList => _values
+        .Select((v, i) => new StackedColumns.Serie(L[$"sal.seg.{SeriesKeys[i]}"], $"var(--ser-{i + 1})", v))
+        .ToList();
+
+    private string PeriodLabel => L[$"sal.period.{_days}"];
+
+    private int LabelEvery => Cats.Count switch
+    {
+        <= 14 => 1,
+        <= 31 => 3,
+        _ => 4,
+    };
+
+    private List<int> HeatHours =>
+        _heat.Where(c => c.Revenue > 0).Select(c => c.Hour).Distinct().Order().ToList();
+
+    private string HeatSummary
+    {
+        get
+        {
+            if (_heat.Count == 0)
+            {
+                return "";
+            }
+
+            var peak = _heat.MaxBy(c => c.Revenue)!;
+            var quiet = _heat.GroupBy(c => c.Day).MinBy(g => g.Sum(c => c.Revenue))!.Key;
+            return L.F("sal.heat.summary", L.Day(peak.Day), peak.Hour, L.Day(quiet));
+        }
+    }
+
+    private IReadOnlyList<BarList.Bar> RankBars => _rank.Take(RankShown)
+        .Select(r => new BarList.Bar(
+            $"p{r.Product.Id}",
+            r.Product.Name,
+            $"{L.Units(r.Units)} · {L.Pct(r.Revenue == 0 ? 0 : (double)(r.Margin / r.Revenue))}",
+            r.Margin,
+            Tag: r.Product.Id))
+        .ToList();
+
+    private async Task FeatureAsync()
+    {
+        var picked = _featured.ToList();
+        _busy = true;
+        _featured = [];
+        var items = picked.Select(r => ActionFactory.Feature(r.Product, r.Margin)).ToList();
+        await Runner.RunAsync(items, L.F("sal.cta.done", L.Products(items.Count)), () =>
+        {
+            _featured = picked;
+            StateHasChanged();
+        });
+        _busy = false;
+    }
+
+    private void OnActionsChanged() => InvokeAsync(() =>
+    {
+        if (_daily is not null)
+        {
+            Compute(_daily);
+        }
+
+        StateHasChanged();
+    });
+
+    protected override void Dispose(bool disposing) => Actions.Changed -= OnActionsChanged;
+}

@@ -1,0 +1,13 @@
+.lg {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--fs-xs);
+    color: var(--ink-2);
+}
+
+.lg__sw {
+    inline-size: 10px;
+    block-size: 10px;
+    border-radius: 1px;
+}

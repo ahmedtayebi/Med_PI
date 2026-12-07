@@ -1,0 +1,175 @@
+@* Twelve months of expiry dates. One mark per lot, area = lot value, filled when units will expire unsold.
+   Marks never overlap (simple beeswarm), so a heavy month reads as a crowd. Mirrors in RTL. *@
+@inherits LocalizedComponent
+@using static Officina.Web.Components.Charts.ChartMath
+
+<svg class="tl" viewBox="0 0 @W @H" aria-hidden="true" focusable="false">
+    @* Expired lane. *@
+    <rect class="tl__lane" x="@N(Math.Min(X(-LaneDays), X(0)))" y="@Top" width="@N(Math.Abs(X(0) - X(-LaneDays)))" height="@PlotH" />
+    <text class="tl__lane-t" x="@N(Mid(-LaneDays, 0))" y="@(H - 8)" text-anchor="middle">@L["exp.lane.expired"]</text>
+
+    @foreach (var (day, label, strong) in Months)
+    {
+        <line class="tl__month @(strong ? "is-year" : null)" x1="@N(X(day))" x2="@N(X(day))" y1="@Top" y2="@(Top + PlotH)" />
+        <g><text class="tl__month-t @(strong ? "is-year" : null)" x="@N(X(day) + (Ui.IsRtl ? -4 : 4))" y="@(H - 8)" text-anchor="start">@label</text></g>
+    }
+
+    <line class="tl__horizon" x1="@N(X(RiskHorizon))" x2="@N(X(RiskHorizon))" y1="@(Top - 4)" y2="@(Top + PlotH)" />
+    <text class="tl__horizon-t" x="@N(X(RiskHorizon) + (Ui.IsRtl ? -5 : 5))" y="@(Top + 8)" text-anchor="start">@L["exp.legend.horizon"]</text>
+
+    <line class="tl__today" x1="@N(X(0))" x2="@N(X(0))" y1="@(Top - 4)" y2="@(Top + PlotH)" />
+
+    @foreach (var m in _marks)
+    {
+        var x = m.Lot;
+        var cls = x.UnitsAtRisk > 0 ? "tl__mark is-risk" : "tl__mark";
+        if (Selected?.Contains(x.Lot.Id) == true)
+        {
+            cls += " is-sel";
+        }
+
+        if (x.UnitsAtRisk > 0 && OnPick.HasDelegate)
+        {
+            <circle class="@cls is-pick" cx="@N(X(m.Day))" cy="@N(m.Y)" r="@N(m.R)" @onclick="() => OnPick.InvokeAsync(x)">
+                <title>@MarkTitle(x)</title>
+            </circle>
+        }
+        else
+        {
+            <circle class="@cls" cx="@N(X(m.Day))" cy="@N(m.Y)" r="@N(m.R)"><title>@MarkTitle(x)</title></circle>
+        }
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ExpiringLot> Lots { get; set; } = [];
+    [Parameter] public int HorizonDays { get; set; } = 365;
+    [Parameter] public int RiskHorizon { get; set; } = 180;
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter] public ISet<int>? Selected { get; set; }
+    [Parameter] public EventCallback<ExpiringLot> OnPick { get; set; }
+
+    private const int W = 960;
+    private const int H = 236;
+    private const int Top = 14;
+    private const int PlotH = H - Top - 30;
+    private const int Pad = 8;
+    private const int LaneDays = 16;
+    private const double RMax = 17;
+
+    private sealed record Mark(ExpiringLot Lot, double Day, double Y, double R);
+
+    private List<Mark> _marks = [];
+    private IReadOnlyList<ExpiringLot>? _laidOut;
+    private int _laidHorizon;
+    private bool _laidRtl;
+
+    private double PlotW => W - (2 * Pad);
+
+    /// <summary>X for a day offset; expired lots sit in a lane before today.</summary>
+    private double X(double day)
+    {
+        var t = (day + LaneDays) / (HorizonDays + LaneDays);
+        var x = Pad + (t * PlotW);
+        return Ui.IsRtl ? W - x : x;
+    }
+
+    private double Mid(double a, double b) => (X(a) + X(b)) / 2;
+
+    private IEnumerable<(int Day, string Label, bool Strong)> Months
+    {
+        get
+        {
+            var first = new DateOnly(Today.Year, Today.Month, 1).AddMonths(1);
+            for (var d = first; d.DayNumber - Today.DayNumber <= HorizonDays; d = d.AddMonths(1))
+            {
+                var label = d.Month == 1 ? $"{L.Month(1, true)} {d.Year}" : L.Month(d.Month, true);
+                yield return (d.DayNumber - Today.DayNumber, label, d.Month == 1);
+            }
+        }
+    }
+
+    private string MarkTitle(ExpiringLot x) =>
+        L.F("exp.timeline.mark", x.Product.Name, x.Lot.BatchNumber, L.Date(x.Lot.Expiry), L.Money(x.ValueAtRisk));
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_laidOut, Lots) || _laidHorizon != HorizonDays || _laidRtl != Ui.IsRtl)
+        {
+            Layout();
+        }
+    }
+
+    /// <summary>Places marks largest first, nudging each up or down until it clears its neighbours.</summary>
+    private void Layout()
+    {
+        _laidOut = Lots;
+        _laidHorizon = HorizonDays;
+        _laidRtl = Ui.IsRtl;
+        var maxValue = Lots.Count == 0 ? 1 : (double)Math.Max(1, Lots.Max(l => l.LotValue));
+        var mid = Top + (PlotH / 2.0);
+        var placed = new List<Mark>();
+        var buckets = new Dictionary<int, List<Mark>>();
+        const double bucketW = (RMax * 2) + 2;
+        var scale = PlotW / (HorizonDays + LaneDays);
+
+        foreach (var lot in Lots.OrderByDescending(l => l.LotValue))
+        {
+            var day = Math.Clamp(lot.DaysLeft, -LaneDays / 2.0, HorizonDays);
+            var r = Math.Max(2.5, Math.Sqrt((double)lot.LotValue / maxValue) * RMax);
+            var px = (day + LaneDays) * scale; // un-mirrored x, enough for collisions
+            var b = (int)(px / bucketW);
+            var y = mid;
+            for (var k = 0; k < 120; k++)
+            {
+                var offset = ((k + 1) / 2) * 1.6 * (k % 2 == 0 ? 1 : -1);
+                y = mid + offset;
+                if (y - r < Top || y + r > Top + PlotH)
+                {
+                    continue;
+                }
+
+                if (!Collides(px, y, r, b, buckets, scale))
+                {
+                    break;
+                }
+            }
+
+            var m = new Mark(lot, day, y, r);
+            placed.Add(m);
+            if (!buckets.TryGetValue(b, out var list))
+            {
+                buckets[b] = list = [];
+            }
+
+            list.Add(m);
+        }
+
+        _marks = placed;
+    }
+
+    private bool Collides(double px, double y, double r, int b, Dictionary<int, List<Mark>> buckets, double scale)
+    {
+        for (var nb = b - 1; nb <= b + 1; nb++)
+        {
+            if (!buckets.TryGetValue(nb, out var list))
+            {
+                continue;
+            }
+
+            foreach (var o in list)
+            {
+                var ox = (o.Day + LaneDays) * scale;
+                var dx = ox - px;
+                var dy = o.Y - y;
+                var min = o.R + r + 0.8;
+                if ((dx * dx) + (dy * dy) < min * min)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+}

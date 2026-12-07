@@ -1,0 +1,32 @@
+@* A sortable column header: the whole label is the button, aria-sort only on the active column. *@
+@inherits LocalizedComponent
+
+<th scope="col" class="@(Num ? "num" : null) @Class" aria-sort="@AriaSort">
+    <button type="button" class="sort" @onclick="ToggleAsync" aria-label="@L.F("common.sort", Label)">
+        @Label<Icon Name="@IconName" Size="12" />
+    </button>
+</th>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+    [Parameter, EditorRequired] public SortState State { get; set; } = default!;
+    [Parameter] public bool Num { get; set; }
+
+    /// <summary>First click direction. Defaults to descending for numbers.</summary>
+    [Parameter] public bool? DefaultDescending { get; set; }
+    [Parameter] public EventCallback OnChange { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private bool Active => State.Key == Key;
+
+    private string? AriaSort => Active ? (State.Descending ? "descending" : "ascending") : null;
+
+    private string IconName => !Active ? "sort" : State.Descending ? "sort-desc" : "sort-asc";
+
+    private Task ToggleAsync()
+    {
+        State.Toggle(Key, DefaultDescending ?? Num);
+        return OnChange.InvokeAsync();
+    }
+}

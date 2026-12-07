@@ -1,0 +1,295 @@
+@page "/grossistes"
+@inherits LocalizedComponent
+@inject ISupplierService Suppliers
+@inject IActionService Actions
+@inject ActionRunner Runner
+@inject DrawerService Drawer
+
+<PageTitle>@L["whs.title"] · Officina</PageTitle>
+
+<div class="page whs">
+    <header class="page-head">
+        <div>
+            <h1 tabindex="-1">@L["whs.title"]</h1>
+            <p class="page-sub">@L["whs.sub"]</p>
+        </div>
+    </header>
+
+    @if (_error)
+    {
+        <ErrorState OnRetry="LoadAsync" />
+    }
+    else if (_stats is null)
+    {
+        <section class="encadre" aria-busy="true" aria-label="@L["state.loading"]">
+            <span class="sk" style="inline-size: 70%; block-size: 30px"></span>
+        </section>
+        <div class="duo" aria-hidden="true"><span class="sk" style="block-size: 240px"></span><span class="sk" style="block-size: 240px"></span></div>
+    }
+    else
+    {
+        var worst = _stats.MaxBy(s => s.MissedMargin)!;
+        var best = _stats.MaxBy(s => s.FillRate)!;
+        var fastest = _stats.MinBy(s => s.AverageLeadDays)!;
+        var shifted = Actions.IsDone(ShiftId(worst, best));
+        <section class="encadre statement" aria-labelledby="whs-lede">
+            <div class="statement__text">
+                <p class="statement__lede" id="whs-lede">
+                    <Phrase Template="@L["whs.encadre"]" Args="[_stats.Sum(s => s.MissedMargin), worst.MissedMargin, worst.Wholesaler.Name]" Size="Money.MoneySize.Md" />
+                </p>
+                @if (worst.TopMissing.Count > 0 && worst.Wholesaler.Id != best.Wholesaler.Id)
+                {
+                    <p class="statement__sub">@L.F("whs.encadre.sub", L.Products(worst.TopMissing.Count), worst.Wholesaler.Name, best.Wholesaler.Name, L.Pct(best.FillRate))</p>
+                }
+            </div>
+            @if (worst.TopMissing.Count > 0 && worst.Wholesaler.Id != best.Wholesaler.Id)
+            {
+                <div class="statement__act">
+                    @if (shifted)
+                    {
+                        <span class="chip chip--ok"><Icon Name="check" Size="12" />@L.F("whs.shifted", best.Wholesaler.Name)</span>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn--primary btn--lg" @onclick="() => ShiftAsync(worst, best)" disabled="@_busy">
+                            <Icon Name="transfer" />@L.F("whs.shift", best.Wholesaler.Name)
+                        </button>
+                    }
+                </div>
+            }
+        </section>
+
+        <div class="duo">
+            <ChartFrame Id="whs-cmp" Title="@L["whs.compare.title"]"
+                        Summary="@L.F("whs.compare.summary", best.Wholesaler.Name, L.Pct(best.FillRate), fastest.Wholesaler.Name, L.Days((int)Math.Round(fastest.AverageLeadDays)))">
+                <Scatter Points="ScatterPoints" XMin="@XMin" XMax="1" YMin="0" YMax="@YMax" HighlightKey="@_selected.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                         XFormat="v => L.Pct(v)" YFormat="v => L.Dec(v, 0)"
+                         XLabel="@L["whs.axis.fill"]" YLabel="@L["whs.axis.lead"]" BetterLabel="@L["whs.better"]" />
+            </ChartFrame>
+
+            <ChartFrame Id="whs-trend" Title="@L["whs.trend.title"]" Summary="@TrendSummary">
+                <ChildContent>
+                    <LineChart Labels="MonthLabels" Lines="TrendLines" HighlightKey="@_selected.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                               YMin="@XMin" YMax="1" YFormat="v => L.Pct(v)" />
+                </ChildContent>
+                <Tools>
+                    <label class="field">
+                        <span class="sr-only">@L["whs.col.name"]</span>
+                        <select class="select" @bind="SelectedText">
+                            @foreach (var s in _stats)
+                            {
+                                <option value="@s.Wholesaler.Id">@s.Wholesaler.Name</option>
+                            }
+                        </select>
+                    </label>
+                </Tools>
+                <Table>
+                    <table class="table">
+                        <caption class="sr-only">@L["whs.trend.title"]</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["whs.col.name"]</th>
+                                @foreach (var m in MonthLabels)
+                                {
+                                    <th scope="col" class="num">@m</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var line in TrendLines)
+                            {
+                                <tr>
+                                    <th scope="row">@line.Label</th>
+                                    @foreach (var v in line.Values)
+                                    {
+                                        <td class="num">@L.Pct(v)</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </Table>
+            </ChartFrame>
+        </div>
+
+        <section aria-labelledby="whs-t">
+            <h2 id="whs-t" class="sr-only">@L["whs.title"]</h2>
+            <div class="table-wrap">
+                <table class="table whs__table">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["whs.col.name"]</th>
+                            <th scope="col" class="num">@L["whs.col.fill"]</th>
+                            <th scope="col" class="num">@L["whs.col.lead"]</th>
+                            <th scope="col" class="num">@L["whs.col.late"]</th>
+                            <th scope="col" class="num">@L["whs.col.stockouts"]</th>
+                            <th scope="col" class="num">@L["whs.col.purchases"]</th>
+                            <th scope="col" class="num">@L["whs.col.missed"]</th>
+                            <th scope="col">@L["whs.col.returns"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in _stats.OrderByDescending(s => s.FillRate))
+                        {
+                            var sel = s.Wholesaler.Id == _selected;
+                            var drift = Drift(s);
+                            <tr @key="s.Wholesaler.Id" class="@(sel ? "is-selected" : null)">
+                                <th scope="row">
+                                    <button type="button" class="link-btn whs__name" aria-pressed="@(sel ? "true" : "false")" @onclick="() => _selected = s.Wholesaler.Id">
+                                        <span class="w-600">@s.Wholesaler.Name</span>
+                                        <span class="cell-sub">@s.Wholesaler.City</span>
+                                    </button>
+                                </th>
+                                <td class="num">
+                                    <span class="w-600">@L.Pct(s.FillRate)</span>
+                                    @if (Math.Abs(drift) >= 0.03)
+                                    {
+                                        <span class="cell-sub @(drift < 0 ? "t-danger" : "t-ok")">@(drift < 0 ? L["whs.drift.down"] : L["whs.drift.up"]) · @L.Pct(Math.Abs(drift))</span>
+                                    }
+                                </td>
+                                <td class="num">@L.F("common.days.short", L.Dec(s.AverageLeadDays))</td>
+                                <td class="num">@L.Pct(s.LateDeliveryShare)</td>
+                                <td class="num">@L.Int(s.Stockouts)</td>
+                                <td class="num"><Money Value="s.Purchases" Size="Money.MoneySize.Xs" /></td>
+                                <td class="num"><Money Value="s.MissedMargin" Size="Money.MoneySize.Xs" Class="@(s == worst ? "t-danger" : null)" /></td>
+                                <td>
+                                    @if (s.Wholesaler.ReturnWindowDays > 0)
+                                    {
+                                        <span>@L.F("whs.returns.days", L.Days(s.Wholesaler.ReturnWindowDays))</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="t-3">@L["whs.returns.none"]</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        @if (Selected is { } cur)
+        {
+            <section class="panel panel--pad whs__missing" aria-labelledby="whs-miss">
+                <div class="section-head">
+                    <h2 id="whs-miss">@L.F("whs.missing.title", cur.Wholesaler.Name)</h2>
+                </div>
+                @if (cur.TopMissing.Count == 0)
+                {
+                    <p class="meta">@L["whs.missing.none"]</p>
+                }
+                else
+                {
+                    <BarList Items="MissingBars(cur)" IsMoney="false" Numbered="true" Fill="var(--src-expiry)" OnPick="b => Drawer.Open((int)b.Tag!)" />
+                }
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private IReadOnlyList<SupplierStats>? _stats;
+    private int _selected = -1;
+    private bool _error;
+    private bool _busy;
+
+    private string SelectedText
+    {
+        get => _selected.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        set => _selected = int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : _selected;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Actions.Changed += OnActionsChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = false;
+        try
+        {
+            _stats = await Suppliers.GetStatsAsync(6);
+            if (_stats.All(s => s.Wholesaler.Id != _selected))
+            {
+                // Start on the wholesaler that cost the most margin.
+                _selected = _stats.MaxBy(s => s.MissedMargin)?.Wholesaler.Id ?? -1;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = true;
+        }
+    }
+
+    private SupplierStats? Selected => _stats?.FirstOrDefault(s => s.Wholesaler.Id == _selected);
+
+    private double XMin => _stats is null || _stats.Count == 0
+        ? 0.5
+        : Math.Floor(Math.Min(_stats.Min(s => s.FillRate), _stats.SelectMany(s => s.Months).DefaultIfEmpty().Min(m => m?.FillRate ?? 1)) * 10 - 0.5) / 10;
+
+    private double YMax => _stats is null || _stats.Count == 0 ? 5 : Math.Ceiling(_stats.Max(s => s.AverageLeadDays) + 1);
+
+    private IReadOnlyList<Scatter.Point> ScatterPoints => (_stats ?? [])
+        .Select(s => new Scatter.Point(s.Wholesaler.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), s.Wholesaler.Name, s.FillRate, s.AverageLeadDays))
+        .ToList();
+
+    private List<(int Year, int Month)> Months => (_stats ?? [])
+        .SelectMany(s => s.Months.Select(m => (m.Year, m.Month)))
+        .Distinct()
+        .Order()
+        .ToList();
+
+    private List<string> MonthLabels => Months.Select(m => L.Month(m.Month, true)).ToList();
+
+    private List<LineChart.Line> TrendLines
+    {
+        get
+        {
+            var months = Months;
+            return (_stats ?? [])
+                .Select(s => new LineChart.Line(
+                    s.Wholesaler.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    s.Wholesaler.Name,
+                    months.Select(m => s.Months.FirstOrDefault(x => x.Year == m.Year && x.Month == m.Month)?.FillRate ?? s.FillRate).ToList()))
+                .ToList();
+        }
+    }
+
+    /// <summary>Last month's fill rate minus the first month's.</summary>
+    private static double Drift(SupplierStats s) =>
+        s.Months.Count < 2 ? 0 : s.Months[^1].FillRate - s.Months[0].FillRate;
+
+    private string TrendSummary
+    {
+        get
+        {
+            if (Selected is not { } s || s.Months.Count < 2)
+            {
+                return "";
+            }
+
+            return L.F("whs.trend.summary", s.Wholesaler.Name, L.Pct(s.Months[0].FillRate), L.Pct(s.Months[^1].FillRate));
+        }
+    }
+
+    private IReadOnlyList<BarList.Bar> MissingBars(SupplierStats s) => s.TopMissing
+        .Select(m => new BarList.Bar($"m{m.Product.Id}", m.Product.Name, m.Product.Pack, m.Times, L.F("whs.times", m.Times), m.Product.Id))
+        .ToList();
+
+    private static string ShiftId(SupplierStats from, SupplierStats to) => $"shift-{from.Wholesaler.Id}-{to.Wholesaler.Id}";
+
+    private async Task ShiftAsync(SupplierStats from, SupplierStats to)
+    {
+        _busy = true;
+        var item = ActionFactory.Shift(from.Wholesaler, to.Wholesaler, from.TopMissing.Count, from.MissedMargin);
+        await Runner.RunAsync([item], L.F("whs.shifted", to.Wholesaler.Name));
+        _busy = false;
+    }
+
+    private void OnActionsChanged() => InvokeAsync(StateHasChanged);
+
+    protected override void Dispose(bool disposing) => Actions.Changed -= OnActionsChanged;
+}

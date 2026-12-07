@@ -1,0 +1,52 @@
+@* Every chart: a title, a one-sentence text summary, the drawing, and an accessible table on demand. *@
+@inherits LocalizedComponent
+
+<figure class="cf @Class" aria-labelledby="@($"{Id}-t")">
+    <div class="cf__head">
+        <div class="cf__titles">
+            <h3 id="@($"{Id}-t")" class="cf__title">@Title</h3>
+            @if (!string.IsNullOrEmpty(Summary))
+            {
+                <p class="cf__summary" id="@($"{Id}-s")">@Summary</p>
+            }
+        </div>
+        <div class="cf__tools">
+            @Tools
+            @if (Table is not null)
+            {
+                <button type="button" class="btn btn--quiet" aria-expanded="@(_showTable ? "true" : "false")" aria-controls="@($"{Id}-tbl")"
+                        @onclick="() => _showTable = !_showTable">
+                    <Icon Name="table" Size="16" />@(_showTable ? L["common.table.hide"] : L["common.table.show"])
+                </button>
+            }
+        </div>
+    </div>
+    <div class="cf__body" role="@(Interactive ? "group" : "img")" aria-labelledby="@($"{Id}-t") @($"{Id}-s")" hidden="@(_showTable && HideChartWithTable)">
+        @ChildContent
+    </div>
+    @if (Legend is not null)
+    {
+        <div class="cf__legend">@Legend</div>
+    }
+    @if (Table is not null && _showTable)
+    {
+        <div class="cf__table table-wrap" id="@($"{Id}-tbl")">@Table</div>
+    }
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "chart";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Summary { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Table { get; set; }
+    [Parameter] public RenderFragment? Tools { get; set; }
+    [Parameter] public RenderFragment? Legend { get; set; }
+    [Parameter] public bool HideChartWithTable { get; set; }
+
+    /// <summary>True when the drawing holds focusable marks (then it is a group, not an image).</summary>
+    [Parameter] public bool Interactive { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private bool _showTable;
+}

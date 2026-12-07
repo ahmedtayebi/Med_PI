@@ -1,0 +1,55 @@
+@* A localised sentence with amounts set as Money: "{0} de stock risquent…" → [12 450 DA] de stock risquent…
+   Decimal arguments render as Money; anything else as text. Word order stays the translator's. *@
+@foreach (var part in Parts())
+{
+    if (part.Arg is decimal d)
+    {
+        <Money Value="d" Size="Size" />
+    }
+    else if (part.Arg is not null)
+    {
+        <strong class="phrase__em">@part.Arg</strong>
+    }
+    else
+    {
+        @part.Text
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public string Template { get; set; } = "";
+    [Parameter] public object[] Args { get; set; } = [];
+    [Parameter] public Money.MoneySize Size { get; set; } = Money.MoneySize.Sm;
+
+    private readonly record struct Part(string? Text, object? Arg);
+
+    private IEnumerable<Part> Parts()
+    {
+        var t = Template;
+        var i = 0;
+        while (i < t.Length)
+        {
+            var open = t.IndexOf('{', i);
+            if (open < 0)
+            {
+                yield return new Part(t[i..], null);
+                yield break;
+            }
+
+            var close = t.IndexOf('}', open);
+            if (close < 0 || !int.TryParse(t.AsSpan(open + 1, close - open - 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n))
+            {
+                yield return new Part(t[i..], null);
+                yield break;
+            }
+
+            if (open > i)
+            {
+                yield return new Part(t[i..open], null);
+            }
+
+            yield return new Part(null, n < Args.Length ? Args[n] : "");
+            i = close + 1;
+        }
+    }
+}

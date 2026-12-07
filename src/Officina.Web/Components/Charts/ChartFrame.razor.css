@@ -1,0 +1,56 @@
+.cf {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    min-inline-size: 0;
+}
+
+.cf__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    flex-wrap: wrap;
+}
+
+.cf__titles {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 0;
+    flex: 1 1 320px;
+}
+
+.cf__title {
+    font-size: var(--fs-md);
+    font-weight: 640;
+}
+
+.cf__summary {
+    color: var(--ink-2);
+    font-size: var(--fs-sm);
+    max-inline-size: 80ch;
+}
+
+.cf__tools {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+}
+
+.cf__body {
+    min-inline-size: 0;
+}
+
+.cf__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2) var(--sp-4);
+    color: var(--ink-2);
+    font-size: var(--fs-xs);
+}
+
+.cf__table {
+    max-block-size: 360px;
+}

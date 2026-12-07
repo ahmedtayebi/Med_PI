@@ -1,0 +1,62 @@
+@* Day × hour grid of average revenue. Six steps of one green, so the eye reads density, not hue. *@
+@inherits LocalizedComponent
+
+<div class="hm" style="--hm-cols: @Hours.Count">
+    <span class="hm__corner" aria-hidden="true"></span>
+    @foreach (var h in Hours)
+    {
+        <span class="hm__h" aria-hidden="true">@(h % 2 == 0 ? h.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")</span>
+    }
+    @foreach (var d in Days)
+    {
+        <span class="hm__d" aria-hidden="true">@L.Day(d, true)</span>
+        @foreach (var h in Hours)
+        {
+            var v = Value(d, h);
+            <span class="hm__c" style="background: var(--heat-@Level(v))" title="@L.F("sal.heat.cell", L.Day(d), h, L.Money(v))"></span>
+        }
+    }
+</div>
+<div class="hm__scale" aria-hidden="true">
+    <span>@L["sal.heat.low"]</span>
+    @for (var i = 0; i <= 5; i++)
+    {
+        <span class="hm__step" style="background: var(--heat-@i)"></span>
+    }
+    <span>@L["sal.heat.high"]</span>
+</div>
+
+@code {
+    /// <summary>Algerian week: Sunday is the first working day, Friday and Saturday the weekend.</summary>
+    public static readonly DayOfWeek[] Days =
+        [DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday];
+
+    [Parameter, EditorRequired] public IReadOnlyList<HeatCell> Cells { get; set; } = [];
+
+    private Dictionary<(DayOfWeek, int), decimal> _map = [];
+    private decimal _max;
+
+    public List<int> Hours { get; private set; } = [];
+
+    protected override void OnParametersSet()
+    {
+        _map = Cells.ToDictionary(c => (c.Day, c.Hour), c => c.Revenue);
+        _max = Cells.Count == 0 ? 0 : Cells.Max(c => c.Revenue);
+        var active = Cells.Where(c => c.Revenue > 0).Select(c => c.Hour).ToList();
+        Hours = active.Count == 0 ? [] : Enumerable.Range(active.Min(), active.Max() - active.Min() + 1).ToList();
+    }
+
+    private decimal Value(DayOfWeek d, int h) => _map.GetValueOrDefault((d, h));
+
+    private int Level(decimal v)
+    {
+        if (v <= 0 || _max <= 0)
+        {
+            return 0;
+        }
+
+        // Square-root scale keeps quiet hours distinguishable from closed ones.
+        var t = Math.Sqrt((double)(v / _max));
+        return Math.Clamp((int)Math.Ceiling(t * 5), 1, 5);
+    }
+}

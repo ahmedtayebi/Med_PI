@@ -1,0 +1,457 @@
+@page "/peremptions"
+@inherits LocalizedComponent
+@inject IInventoryService Inventory
+@inject IActionService Actions
+@inject ActionRunner Runner
+@inject DrawerService Drawer
+@inject IClock Clock
+
+<PageTitle>@L["exp.title"] · Officina</PageTitle>
+
+<div class="page exp">
+    <header class="page-head">
+        <div>
+            <h1 tabindex="-1">@L["exp.title"]</h1>
+            <p class="page-sub">@L["exp.sub"]</p>
+        </div>
+    </header>
+
+    @if (_error)
+    {
+        <ErrorState OnRetry="LoadAsync" />
+    }
+    else if (_all is null)
+    {
+        <section class="encadre" aria-busy="true" aria-label="@L["state.loading"]">
+            <span class="sk" style="inline-size: 60%; block-size: 30px"></span>
+            <span class="sk" style="inline-size: 40%; block-size: 16px; margin-block-start: 12px"></span>
+        </section>
+        <div class="panel panel--pad" aria-hidden="true"><span class="sk" style="block-size: 220px"></span></div>
+    }
+    else
+    {
+        <section class="encadre statement" aria-labelledby="exp-lede">
+            <div class="statement__text">
+                @if (_riskValue > 0)
+                {
+                    <p class="statement__lede" id="exp-lede"><Phrase Template="@L["exp.encadre"]" Args="[_riskValue]" Size="Money.MoneySize.Md" /></p>
+                    @if (_returnable.Count > 0)
+                    {
+                        <p class="statement__sub"><Phrase Template="@L["exp.encadre.returnable"]" Args="[_returnable.Sum(r => r.ValueAtRisk)]" /></p>
+                    }
+                }
+                else
+                {
+                    <p class="statement__lede" id="exp-lede">@L["exp.encadre.none"]</p>
+                }
+            </div>
+            @if (_returnable.Count > 0)
+            {
+                <div class="statement__act">
+                    <button type="button" class="btn btn--primary btn--lg" @onclick="ReturnAllAsync" disabled="@_busy">
+                        <Icon Name="return" />@L.F("exp.cta.returnAll", _returnable.Count)
+                    </button>
+                </div>
+            }
+        </section>
+
+        <ChartFrame Id="exp-tl" Title="@L["exp.timeline.title"]" Summary="@TimelineSummary">
+            <Tools>
+                <div class="seg" role="radiogroup" aria-label="@L["exp.filter.horizon"]">
+                    @foreach (var h in Horizons)
+                    {
+                        <button type="button" role="radio" aria-checked="@(_horizon == h ? "true" : "false")" @onclick="() => SetHorizon(h)">@L.F("common.months", h / 30)</button>
+                    }
+                </div>
+            </Tools>
+            <ChildContent>
+                <ExpiryTimeline Lots="_chartLots" Today="Clock.Today" HorizonDays="_horizon" RiskHorizon="180"
+                                Selected="_selected" OnPick="PickFromChart" />
+            </ChildContent>
+            <Legend>
+                <span class="lg"><span class="lg__dot is-risk"></span>@L["exp.legend.risk"]</span>
+                <span class="lg"><span class="lg__dot"></span>@L["exp.legend.safe"]</span>
+                <span class="lg t-3">@L["exp.legend.size"]</span>
+            </Legend>
+            <Table>
+                <table class="table">
+                    <caption class="sr-only">@L["exp.timeline.title"]</caption>
+                    <thead><tr><th scope="col">@L["exp.col.expiry"]</th><th scope="col" class="num">@L["exp.col.lot"]</th><th scope="col" class="num">@L["exp.col.value"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in ByMonth)
+                        {
+                            <tr><td>@m.Label</td><td class="num">@L.Int(m.Lots)</td><td class="num"><Money Value="m.Value" Size="Money.MoneySize.Xs" /></td></tr>
+                        }
+                    </tbody>
+                </table>
+            </Table>
+        </ChartFrame>
+
+        <section aria-labelledby="exp-list" class="exp__list">
+            <h2 id="exp-list" class="sr-only">@L["exp.title"]</h2>
+            <div class="toolbar">
+                <label class="field">
+                    <span>@L["exp.filter.family"]</span>
+                    <select class="select" @bind="FamilyFilter" @bind:after="Refilter">
+                        <option value="">@L["common.allf"]</option>
+                        @foreach (var f in _families)
+                        {
+                            <option value="@f">@L.Family(f)</option>
+                        }
+                    </select>
+                </label>
+                <label class="field">
+                    <span>@L["exp.filter.wholesaler"]</span>
+                    <select class="select" @bind="WholesalerFilter" @bind:after="Refilter">
+                        <option value="">@L["common.all"]</option>
+                        @foreach (var w in _wholesalers)
+                        {
+                            <option value="@w.Id">@w.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="check-label">
+                    <input type="checkbox" class="check" @bind="_riskOnly" @bind:after="Refilter" />@L["exp.filter.riskOnly"]
+                </label>
+                <span class="toolbar__end meta" aria-live="polite">@L.Lots(_rows.Count) · <Money Value="_rows.Sum(r => r.ValueAtRisk)" Size="Money.MoneySize.Xs" /></span>
+            </div>
+
+            @if (_selected.Count > 0)
+            {
+                <div class="bulkbar" role="region" aria-label="@L.F("common.selected", _selected.Count)">
+                    <span class="bulkbar__count">@L.F("exp.bulk", L.Lots(SelectedRows.Count), L.Money(SelectedRows.Sum(r => r.ValueAtRisk)))</span>
+                    <div class="bulkbar__acts">
+                        @if (SelectedRows.Any(r => r.Returnable))
+                        {
+                            <button type="button" class="btn btn--primary" @onclick="() => BulkAsync(ActionKind.ReturnToWholesaler)" disabled="@_busy">
+                                <Icon Name="return" />@L.Verb(ActionKind.ReturnToWholesaler) (@SelectedRows.Count(r => r.Returnable))
+                            </button>
+                        }
+                        <button type="button" class="btn" @onclick="() => BulkAsync(ActionKind.Promote)" disabled="@_busy"><Icon Name="promote" />@L.Verb(ActionKind.Promote)</button>
+                        <button type="button" class="btn" @onclick="() => BulkAsync(ActionKind.Transfer)" disabled="@_busy"><Icon Name="transfer" />@L.Verb(ActionKind.Transfer)</button>
+                        <button type="button" class="btn" @onclick="ClearSelection">@L["common.clear"]</button>
+                    </div>
+                </div>
+            }
+
+            @if (_rows.Count == 0)
+            {
+                <div class="state">
+                    <p>@L["state.empty.filters"]</p>
+                    <button type="button" class="btn" @onclick="ResetFilters">@L["state.reset.filters"]</button>
+                </div>
+            }
+            else
+            {
+                <div class="table-wrap table-wrap--tall" tabindex="0" aria-label="@L["exp.title"]">
+                    <table class="table exp__table">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="td-check">
+                                    <input type="checkbox" class="check" aria-label="@L["common.select.all"]"
+                                           checked="@AllSelected" @onchange="ToggleAll" />
+                                </th>
+                                <SortHeader Label="@L["exp.col.product"]" Key="name" State="_sort" OnChange="Resort" />
+                                <th scope="col">@L["exp.col.lot"]</th>
+                                <SortHeader Label="@L["exp.col.expiry"]" Key="days" State="_sort" OnChange="Resort" DefaultDescending="false" />
+                                <SortHeader Label="@L["exp.col.risk"]" Key="units" State="_sort" OnChange="Resort" Num="true" />
+                                <SortHeader Label="@L["exp.col.value"]" Key="risk" State="_sort" OnChange="Resort" Num="true" />
+                                <th scope="col">@L["exp.col.wholesaler"]</th>
+                                <th scope="col">@L["exp.col.action"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <Virtualize Items="_rows" Context="x" ItemSize="53" OverscanCount="8" SpacerElement="tr">
+                                <tr @key="x.Lot.Id" class="@(_selected.Contains(x.Lot.Id) ? "is-selected" : null)">
+                                    <td class="td-check">
+                                        @if (x.UnitsAtRisk > 0)
+                                        {
+                                            <input type="checkbox" class="check" aria-label="@L.F("common.select.row", $"{x.Product.Name}, {x.Lot.BatchNumber}")"
+                                                   checked="@_selected.Contains(x.Lot.Id)" @onchange="() => Toggle(x.Lot.Id)" />
+                                        }
+                                    </td>
+                                    <td class="td-product">
+                                        <button type="button" class="link-btn" @onclick="() => Drawer.Open(x.Product.Id)" aria-label="@L.F("common.open.sheet", x.Product.Name)">
+                                            <ProductLockup Product="x.Product" />
+                                        </button>
+                                    </td>
+                                    <td><span class="ltr t-2">@x.Lot.BatchNumber</span></td>
+                                    <td>
+                                        <span class="ltr">@Format.Expiry(x.Lot.Expiry)</span>
+                                        <span class="chip @DaysChip(x.DaysLeft)">@(x.DaysLeft < 0 ? L["exp.expired"] : L.F("common.days.short", x.DaysLeft))</span>
+                                    </td>
+                                    <td class="num">
+                                        @if (x.UnitsAtRisk > 0)
+                                        {
+                                            <span class="w-600">@L.Int(x.UnitsAtRisk)</span><span class="t-3"> / @L.Int(x.Lot.Quantity)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="t-3">0 / @L.Int(x.Lot.Quantity)</span>
+                                        }
+                                    </td>
+                                    <td class="num">
+                                        @if (x.ValueAtRisk > 0)
+                                        {
+                                            <Money Value="x.ValueAtRisk" Size="Money.MoneySize.Xs" />
+                                        }
+                                        else
+                                        {
+                                            <span class="t-3">—</span>
+                                        }
+                                    </td>
+                                    <td class="exp__whs">
+                                        <span class="cell-name">@x.Wholesaler.Name</span>
+                                        @if (x.Returnable)
+                                        {
+                                            <span class="cell-sub">@L.F("exp.returnUntil", L.DateShort(Clock.Today.AddDays(x.ReturnDaysLeft)))</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="cell-sub t-3">@L["exp.noReturn"]</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (x.UnitsAtRisk > 0)
+                                        {
+                                            <button type="button" class="btn exp__verb" @onclick="() => ActOneAsync(x)" disabled="@_busy">
+                                                <Icon Name="@ActionText.Icon(x.Recommended)" />@L.Verb(x.Recommended)
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="chip chip--ok">@L["exp.safe"]</span>
+                                        }
+                                    </td>
+                                </tr>
+                            </Virtualize>
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private static readonly int[] Horizons = [90, 180, 365];
+
+    private List<ExpiringLot>? _all;
+    private List<ExpiringLot> _rows = [];
+    private List<ExpiringLot> _chartLots = [];
+    private List<ExpiringLot> _returnable = [];
+    private List<Family> _families = [];
+    private List<Wholesaler> _wholesalers = [];
+    private readonly HashSet<int> _selected = [];
+    private readonly HashSet<int> _hidden = [];
+    private readonly SortState _sort = new("risk");
+    private decimal _riskValue;
+    private int _horizon = 365;
+    private bool _riskOnly;
+    private bool _error;
+    private bool _busy;
+
+    private string FamilyFilter { get; set; } = "";
+    private string WholesalerFilter { get; set; } = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Actions.Changed += OnActionsChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = false;
+        try
+        {
+            _all = (await Inventory.GetExpiringLotsAsync(365)).ToList();
+            _hidden.Clear();
+            _selected.RemoveWhere(id => _all.All(l => l.Lot.Id != id));
+            _families = _all.Select(l => l.Product.Family).Distinct().OrderBy(f => L.Family(f), StringComparer.Ordinal).ToList();
+            _wholesalers = _all.Select(l => l.Wholesaler).DistinctBy(w => w.Id).OrderBy(w => w.Name, StringComparer.Ordinal).ToList();
+            var inRisk = _all.Where(l => l.UnitsAtRisk > 0 && l.DaysLeft <= 180).ToList();
+            _riskValue = Math.Round(inRisk.Sum(l => l.ValueAtRisk));
+            _returnable = inRisk.Where(l => l.Returnable).ToList();
+            Refilter();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = true;
+        }
+    }
+
+    private void Refilter()
+    {
+        if (_all is null)
+        {
+            return;
+        }
+
+        IEnumerable<ExpiringLot> q = _all.Where(l => l.DaysLeft <= _horizon && !_hidden.Contains(l.Lot.Id));
+        if (Enum.TryParse<Family>(FamilyFilter, out var fam))
+        {
+            q = q.Where(l => l.Product.Family == fam);
+        }
+
+        if (int.TryParse(WholesalerFilter, out var wid))
+        {
+            q = q.Where(l => l.Wholesaler.Id == wid);
+        }
+
+        var filtered = q.ToList();
+        _chartLots = filtered;
+        _rows = (_riskOnly ? filtered.Where(l => l.UnitsAtRisk > 0) : filtered).ToList();
+        Resort();
+    }
+
+    private void Resort()
+    {
+        _rows = _sort.Key switch
+        {
+            "name" => _sort.Apply(_rows, r => r.Product.Name).ToList(),
+            "days" => _sort.Apply(_rows, r => r.DaysLeft).ToList(),
+            "units" => _sort.Apply(_rows, r => r.UnitsAtRisk).ToList(),
+            _ => _sort.Apply(_rows, r => r.ValueAtRisk).ToList(),
+        };
+    }
+
+    private void SetHorizon(int h)
+    {
+        _horizon = h;
+        Refilter();
+    }
+
+    private void ResetFilters()
+    {
+        FamilyFilter = "";
+        WholesalerFilter = "";
+        _riskOnly = false;
+        _horizon = 365;
+        Refilter();
+    }
+
+    private List<ExpiringLot> SelectedRows => _rows.Where(r => _selected.Contains(r.Lot.Id)).ToList();
+
+    private bool AllSelected => _rows.Any(r => r.UnitsAtRisk > 0) && _rows.Where(r => r.UnitsAtRisk > 0).All(r => _selected.Contains(r.Lot.Id));
+
+    private void Toggle(int id)
+    {
+        if (!_selected.Remove(id))
+        {
+            _selected.Add(id);
+        }
+    }
+
+    private void ToggleAll()
+    {
+        if (AllSelected)
+        {
+            _selected.Clear();
+        }
+        else
+        {
+            // Only lots with units at risk can be acted on.
+            foreach (var r in _rows.Where(r => r.UnitsAtRisk > 0))
+            {
+                _selected.Add(r.Lot.Id);
+            }
+        }
+    }
+
+    private void ClearSelection() => _selected.Clear();
+
+    private void PickFromChart(ExpiringLot x)
+    {
+        Toggle(x.Lot.Id);
+        if (!_rows.Contains(x))
+        {
+            _riskOnly = false;
+            Refilter();
+        }
+    }
+
+    private static string DaysChip(int days) => days switch
+    {
+        < 0 => "chip--danger",
+        <= 60 => "chip--danger",
+        <= 180 => "chip--warning",
+        _ => "chip--line",
+    };
+
+    private string TimelineSummary
+    {
+        get
+        {
+            var worst = ByMonth.OrderByDescending(m => m.Value).FirstOrDefault();
+            return worst.Label is null || worst.Value <= 0
+                ? L["exp.encadre.none"]
+                : L.F("exp.timeline.summary", L.Lots(_chartLots.Count), worst.Label, L.Money(worst.Value));
+        }
+    }
+
+    private IEnumerable<(string Label, int Lots, decimal Value)> ByMonth =>
+        _chartLots
+            .GroupBy(l => l.DaysLeft < 0 ? (0, 0) : (l.Lot.Expiry.Year, l.Lot.Expiry.Month))
+            .OrderBy(g => g.Key)
+            .Select(g => (g.Key.Item1 == 0 ? L["exp.lane.expired"] : L.MonthYear(g.Key.Item1, g.Key.Item2), g.Count(), g.Sum(l => l.ValueAtRisk)));
+
+    private async Task ActOneAsync(ExpiringLot x)
+    {
+        _hidden.Add(x.Lot.Id);
+        _selected.Remove(x.Lot.Id);
+        Refilter();
+        var item = ActionFactory.ForLot(x, Clock.Today);
+        await Runner.RunAsync([item], Runner.DoneMessage([item]), () =>
+        {
+            _hidden.Remove(x.Lot.Id);
+            Refilter();
+            StateHasChanged();
+        });
+    }
+
+    private async Task BulkAsync(ActionKind kind)
+    {
+        var rows = SelectedRows.Where(r => r.UnitsAtRisk > 0 && (kind != ActionKind.ReturnToWholesaler || r.Returnable)).ToList();
+        await RunManyAsync(rows, kind);
+    }
+
+    private Task ReturnAllAsync() => RunManyAsync(_returnable, ActionKind.ReturnToWholesaler);
+
+    private async Task RunManyAsync(List<ExpiringLot> rows, ActionKind kind)
+    {
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        _busy = true;
+        foreach (var r in rows)
+        {
+            _hidden.Add(r.Lot.Id);
+            _selected.Remove(r.Lot.Id);
+        }
+
+        Refilter();
+        var items = rows.Select(r => ActionFactory.ForLot(r, Clock.Today, kind)).ToList();
+        await Runner.RunAsync(items, Runner.DoneMessage(items), () =>
+        {
+            foreach (var r in rows)
+            {
+                _hidden.Remove(r.Lot.Id);
+            }
+
+            Refilter();
+            StateHasChanged();
+        });
+        _busy = false;
+    }
+
+    private async void OnActionsChanged()
+    {
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    protected override void Dispose(bool disposing) => Actions.Changed -= OnActionsChanged;
+}

@@ -1,0 +1,91 @@
+@* Stacked columns over time or buckets. Mirrors in RTL. Every column carries its own title for hover. *@
+@inherits LocalizedComponent
+@using static Officina.Web.Components.Charts.ChartMath
+
+<svg class="sc" viewBox="0 0 @W @H" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+    @{
+        var n = Categories.Count;
+        var (max, step) = Nice((double)(n == 0 ? 0 : Enumerable.Range(0, n).Max(Total)));
+        var plotW = W - Pad - AxisW;
+        var slot = n == 0 ? 0 : plotW / n;
+        var barW = Math.Max(2, slot * BarRatio);
+        var x0 = Ui.IsRtl ? Pad : AxisW;
+    }
+    @* Bands (e.g. Ramadan) behind the columns. *@
+    @if (Band is not null)
+    {
+        var idx = Enumerable.Range(0, n).Where(i => Band.Contains(i)).ToList();
+        if (idx.Count > 0)
+        {
+            var a = XOf(idx.Min(), n, slot, x0);
+            var b = XOf(idx.Max(), n, slot, x0);
+            var left = Math.Min(a, b);
+            var right = Math.Max(a, b) + slot;
+            <rect class="sc__band" x="@N(left)" y="@Top" width="@N(right - left)" height="@N(PlotH)" />
+            <g><text class="sc__band-t" x="@N(Ui.IsRtl ? right - 4 : left + 4)" y="@(Top + 12)" text-anchor="start">@BandLabel</text></g>
+        }
+    }
+    @for (var t = 0d; t <= max + 1e-9; t += step)
+    {
+        var y = Top + PlotH - (t / max * PlotH);
+        <line class="@(t == 0 ? "sc__base" : "sc__grid")" x1="@N(x0)" x2="@N(x0 + plotW)" y1="@N(y)" y2="@N(y)" />
+        <g><text class="sc__tick" x="@N(Ui.IsRtl ? W - AxisW + 6 : AxisW - 6)" y="@N(y + 4)" text-anchor="@(Ui.IsRtl ? "start" : "end")" direction="ltr">@Tick((decimal)t)</text></g>
+    }
+    @for (var i = 0; i < n; i++)
+    {
+        var x = XOf(i, n, slot, x0) + ((slot - barW) / 2);
+        double acc = 0;
+        var hl = Highlight == i;
+        <g class="sc__col @(hl ? "is-hl" : null)">
+            <title>@Categories[i] · @Title(i)</title>
+            @for (var s = 0; s < Series.Count; s++)
+            {
+                var v = (double)Series[s].Values[i];
+                if (v <= 0)
+                {
+                    continue;
+                }
+
+                var h = v / max * PlotH;
+                var y = Top + PlotH - acc - h;
+                acc += h;
+                <rect x="@N(x)" y="@N(y)" width="@N(barW)" height="@N(Math.Max(0.5, h - 1))" style="fill: @Series[s].Color" />
+            }
+            @if (LabelEvery > 0 && (i % LabelEvery == 0 || i == n - 1))
+            {
+                <g><text class="sc__x" x="@N(x + (barW / 2))" y="@(H - 6)" text-anchor="middle">@(ShortCategories?[i] ?? Categories[i])</text></g>
+            }
+        </g>
+    }
+</svg>
+
+@code {
+    public sealed record Serie(string Name, string Color, IReadOnlyList<decimal> Values);
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Categories { get; set; } = [];
+    [Parameter] public IReadOnlyList<string>? ShortCategories { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<Serie> Series { get; set; } = [];
+    [Parameter] public int W { get; set; } = 960;
+    [Parameter] public int H { get; set; } = 210;
+    [Parameter] public int LabelEvery { get; set; } = 1;
+    [Parameter] public double BarRatio { get; set; } = 0.7;
+    [Parameter] public int? Highlight { get; set; }
+    [Parameter] public ISet<int>? Band { get; set; }
+    [Parameter] public string? BandLabel { get; set; }
+
+    /// <summary>Axis tick formatter. Defaults to compact dinars.</summary>
+    [Parameter] public Func<decimal, string>? TickFormat { get; set; }
+
+    private const int Top = 10;
+    private const int Pad = 6;
+    private const int AxisW = 54;
+    private int PlotH => H - Top - 26;
+
+    private decimal Total(int i) => Series.Sum(s => s.Values[i]);
+
+    private string Tick(decimal v) => TickFormat?.Invoke(v) ?? L.Compact(v);
+
+    private string Title(int i) => string.Join(" · ", Series.Where(s => s.Values[i] > 0).Select(s => $"{s.Name} {L.Money(s.Values[i])}"));
+
+    private double XOf(int i, int n, double slot, double x0) => x0 + ((Ui.IsRtl ? n - 1 - i : i) * slot);
+}

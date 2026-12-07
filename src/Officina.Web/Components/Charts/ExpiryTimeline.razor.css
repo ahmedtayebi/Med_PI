@@ -1,0 +1,78 @@
+.tl {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+}
+
+.tl__lane {
+    fill: var(--src-expiry-tint);
+}
+
+.tl__lane-t {
+    fill: var(--src-expiry);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.tl__month {
+    stroke: var(--rule);
+    stroke-width: 1;
+}
+
+.tl__month.is-year {
+    stroke: var(--rule-2);
+}
+
+.tl__month-t {
+    fill: var(--ink-3);
+    font-size: 11px;
+}
+
+.tl__month-t.is-year {
+    fill: var(--ink-2);
+    font-weight: 600;
+}
+
+.tl__today {
+    stroke: var(--ink);
+    stroke-width: 1.5;
+}
+
+.tl__horizon {
+    stroke: var(--ink-2);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+}
+
+.tl__horizon-t {
+    fill: var(--ink-2);
+    font-size: 11px;
+}
+
+.tl__mark {
+    fill: var(--surface);
+    stroke: var(--ink-3);
+    stroke-width: 1;
+    transition: fill-opacity var(--dur-1) var(--ease-out), stroke-width var(--dur-1) var(--ease-out);
+}
+
+.tl__mark.is-risk {
+    fill: var(--src-expiry);
+    fill-opacity: 0.78;
+    stroke: var(--surface);
+    stroke-width: 1;
+}
+
+.tl__mark.is-pick {
+    cursor: pointer;
+}
+
+.tl__mark.is-pick:hover {
+    fill-opacity: 1;
+}
+
+.tl__mark.is-sel {
+    stroke: var(--ink);
+    stroke-width: 2.5;
+    fill-opacity: 1;
+}

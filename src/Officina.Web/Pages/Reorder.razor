@@ -1,0 +1,321 @@
+@page "/commande"
+@inherits LocalizedComponent
+@inject ISupplierService Suppliers
+@inject IActionService Actions
+@inject ActionRunner Runner
+@inject DrawerService Drawer
+@inject IClock Clock
+
+<PageTitle>@L["ord.title"] · Officina</PageTitle>
+
+<div class="page ord">
+    <header class="page-head">
+        <div>
+            <h1 tabindex="-1">@L["ord.title"]</h1>
+            <p class="page-sub">@L["ord.sub"]</p>
+        </div>
+    </header>
+
+    @if (_error)
+    {
+        <ErrorState OnRetry="LoadAsync" />
+    }
+    else if (_lines is null)
+    {
+        <section class="encadre" aria-busy="true" aria-label="@L["state.loading"]">
+            <span class="sk" style="inline-size: 70%; block-size: 30px"></span>
+        </section>
+        <div class="panel panel--pad" aria-hidden="true"><span class="sk" style="block-size: 260px"></span></div>
+    }
+    else
+    {
+        var urgent = _lines.Where(l => l.Urgent).ToList();
+        <section class="encadre statement" aria-labelledby="ord-lede">
+            <div class="statement__text">
+                @if (urgent.Count > 0)
+                {
+                    <p class="statement__lede" id="ord-lede">
+                        <Phrase Template="@L["ord.encadre"]" Args="[L.Products(urgent.Count), urgent.Sum(u => u.LostMarginPerDay)]" Size="Money.MoneySize.Md" />
+                    </p>
+                }
+                else
+                {
+                    <p class="statement__lede" id="ord-lede">@L["ord.encadre.none"]</p>
+                }
+            </div>
+        </section>
+
+        <section class="ord__baskets" aria-labelledby="ord-tabs-label">
+            <h2 id="ord-tabs-label" class="sr-only">@L["exp.filter.wholesaler"]</h2>
+            <div class="ord__tabs" role="tablist" aria-labelledby="ord-tabs-label" @onkeydown="OnTabKey">
+                @foreach (var w in _wholesalers)
+                {
+                    var lines = _lines.Where(l => l.Wholesaler.Id == w.Id).ToList();
+                    var sel = w.Id == _active;
+                    <button type="button" role="tab" id="@($"ord-tab-{w.Id}")" aria-selected="@(sel ? "true" : "false")"
+                            aria-controls="ord-panel" tabindex="@(sel ? 0 : -1)" class="ord__tab" @onclick="() => Select(w.Id)">
+                        <span class="ord__tab-name">@w.Name</span>
+                        <span class="ord__tab-meta">
+                            @if (_sent.Contains(w.Id))
+                            {
+                                <span class="chip chip--ok"><Icon Name="check" Size="12" />@L["ord.sent"]</span>
+                            }
+                            else
+                            {
+                                <span>@L.Products(lines.Count)</span>
+                                @if (lines.Any(l => l.Urgent))
+                                {
+                                    <span class="ord__urgent-n"><span class="mark mark--expiry" aria-hidden="true"></span>@L.Int(lines.Count(l => l.Urgent))</span>
+                                }
+                            }
+                        </span>
+                    </button>
+                }
+            </div>
+
+            @{
+                var wh = _wholesalers.FirstOrDefault(w => w.Id == _active);
+                var basket = Basket;
+            }
+            <div class="ord__panel panel" role="tabpanel" id="ord-panel" aria-labelledby="@($"ord-tab-{_active}")" tabindex="-1">
+                @if (wh is not null)
+                {
+                    <div class="ord__panel-head">
+                        <p class="meta">@L.F("ord.basket.meta", L.Products(basket.Count), L.Days((int)Math.Ceiling(wh.LeadTimeDays)), wh.CutoffHour)</p>
+                        <label class="check-label">
+                            <input type="checkbox" class="check" @bind="_urgentOnly" />@L["ord.filter.urgent"]
+                        </label>
+                        <button type="button" class="btn btn--quiet" aria-pressed="@(_showAllWhy ? "true" : "false")" @onclick="() => _showAllWhy = !_showAllWhy">
+                            <Icon Name="info" />@L["ord.why.all"]
+                        </button>
+                    </div>
+
+                    @if (basket.Count == 0)
+                    {
+                        <div class="state ord__empty">
+                            <p>@(_sent.Contains(wh.Id) ? L["ord.sent.body"] : L["ord.empty"])</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-wrap ord__wrap">
+                            <table class="table ord__table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">@L["ord.col.product"]</th>
+                                        <th scope="col" class="num">@L["ord.col.stock"]</th>
+                                        <th scope="col" class="num">@L["ord.col.velocity"]</th>
+                                        <th scope="col" class="num">@L["ord.col.season"]</th>
+                                        <th scope="col" class="num">@L["ord.col.days"]</th>
+                                        <th scope="col" class="num">@L["ord.col.qty"]</th>
+                                        <th scope="col" class="num">@L["ord.col.cost"]</th>
+                                        <th scope="col"><span class="sr-only">@L["ord.why"]</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var r in basket)
+                                    {
+                                        var open = _showAllWhy || _why.Contains(r.Product.Id);
+                                        var qty = Qty(r);
+                                        <tr @key="r.Product.Id" class="@(r.Urgent ? "is-urgent" : null)">
+                                            <td class="td-product">
+                                                <button type="button" class="link-btn" @onclick="() => Drawer.Open(r.Product.Id)" aria-label="@L.F("common.open.sheet", r.Product.Name)">
+                                                    <ProductLockup Product="r.Product" />
+                                                </button>
+                                            </td>
+                                            <td class="num">@L.Int(r.Stock)</td>
+                                            <td class="num">@L.Dec(r.Velocity)</td>
+                                            <td class="num">
+                                                <span class="ord__season @SeasonClass(r.SeasonFactor)">×@L.Dec(r.SeasonFactor, 2)</span>
+                                            </td>
+                                            <td class="num">
+                                                @if (r.Urgent)
+                                                {
+                                                    <span class="chip chip--danger" title="@L["ord.urgent"]">@L.F("common.days.short", L.Dec(r.DaysOfStock))</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>@L.F("common.days.short", L.Dec(r.DaysOfStock))</span>
+                                                }
+                                            </td>
+                                            <td class="num">
+                                                <input type="number" class="input input--num" min="0" max="9999" step="1" value="@qty"
+                                                       aria-label="@L.F("ord.qty.aria", r.Product.Name)" @onchange="e => SetQty(r, e.Value)" />
+                                                @if (qty != r.Suggested)
+                                                {
+                                                    <span class="cell-sub t-3">@L.F("ord.suggested", r.Suggested)</span>
+                                                }
+                                            </td>
+                                            <td class="num"><Money Value="qty * r.Product.Cost" Size="Money.MoneySize.Xs" /></td>
+                                            <td>
+                                                <button type="button" class="btn btn--quiet btn--icon" aria-expanded="@(open ? "true" : "false")"
+                                                        aria-controls="@($"why-{r.Product.Id}")" @onclick="() => ToggleWhy(r.Product.Id)"
+                                                        title="@L["ord.why"]" aria-label="@L.F("ord.why.aria", r.Product.Name)">
+                                                    <Icon Name="chevron-down" Class="@(open ? "is-open" : null)" />
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        @if (open)
+                                        {
+                                            <tr class="ord__why-row" id="@($"why-{r.Product.Id}")">
+                                                <td colspan="8">
+                                                    <p class="ord__why">@Reason(r)</p>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="ord__foot">
+                            <span class="ord__total">
+                                @L.F("ord.total", L.Int(basket.Count(b => Qty(b) > 0)), "")<Money Value="basket.Sum(b => Qty(b) * b.Product.Cost)" Size="Money.MoneySize.Md" />
+                            </span>
+                            <button type="button" class="btn btn--primary btn--lg" @onclick="() => SendAsync(wh)" disabled="@(_busy || basket.All(b => Qty(b) == 0))">
+                                <Icon Name="send" />@L.F("ord.send", wh.Name)
+                            </button>
+                        </div>
+                    }
+                }
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    private List<ReorderLine>? _lines;
+    private List<Wholesaler> _wholesalers = [];
+    private readonly Dictionary<int, int> _qty = [];
+    private readonly HashSet<int> _why = [];
+    private readonly HashSet<int> _sent = [];
+    private int _active;
+    private bool _urgentOnly;
+    private bool _showAllWhy;
+    private bool _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Actions.Changed += OnActionsChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = false;
+        try
+        {
+            var linesTask = Suppliers.GetReorderSuggestionsAsync();
+            var whTask = Suppliers.GetWholesalersAsync();
+            _lines = (await linesTask).ToList();
+            _wholesalers = (await whTask).ToList();
+            if (_wholesalers.All(w => w.Id != _active))
+            {
+                // Open on the basket with the most urgent margin at stake.
+                _active = _lines.Where(l => l.Urgent)
+                    .GroupBy(l => l.Wholesaler.Id)
+                    .OrderByDescending(g => g.Sum(l => l.LostMarginPerDay))
+                    .Select(g => g.Key)
+                    .DefaultIfEmpty(_wholesalers.FirstOrDefault()?.Id ?? 0)
+                    .First();
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = true;
+        }
+    }
+
+    private List<ReorderLine> Basket => (_lines ?? [])
+        .Where(l => l.Wholesaler.Id == _active && (!_urgentOnly || l.Urgent))
+        .OrderByDescending(l => l.Urgent)
+        .ThenBy(l => l.DaysOfStock)
+        .ToList();
+
+    private int Qty(ReorderLine r) => _qty.TryGetValue(r.Product.Id, out var q) ? q : r.Suggested;
+
+    private void SetQty(ReorderLine r, object? value)
+    {
+        if (int.TryParse(value?.ToString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var q))
+        {
+            _qty[r.Product.Id] = Math.Clamp(q, 0, 9999);
+        }
+    }
+
+    private void ToggleWhy(int id)
+    {
+        if (!_why.Remove(id))
+        {
+            _why.Add(id);
+        }
+    }
+
+    private void Select(int id) => _active = id;
+
+    private async Task OnTabKey(KeyboardEventArgs e)
+    {
+        var i = _wholesalers.FindIndex(w => w.Id == _active);
+        var forward = Ui.IsRtl ? "ArrowLeft" : "ArrowRight";
+        var back = Ui.IsRtl ? "ArrowRight" : "ArrowLeft";
+        var next = e.Key switch
+        {
+            _ when e.Key == forward => (i + 1) % _wholesalers.Count,
+            _ when e.Key == back => (i - 1 + _wholesalers.Count) % _wholesalers.Count,
+            "Home" => 0,
+            "End" => _wholesalers.Count - 1,
+            _ => -1,
+        };
+        if (next >= 0)
+        {
+            _active = _wholesalers[next].Id;
+            StateHasChanged();
+            await Interop.FocusSelectorAsync($"#ord-tab-{_active}");
+        }
+    }
+
+    [Inject] private BrowserInterop Interop { get; set; } = default!;
+
+    private static string? SeasonClass(double f) => f switch
+    {
+        >= 1.15 => "is-up",
+        <= 0.87 => "is-down",
+        _ => null,
+    };
+
+    private string Reason(ReorderLine r) => L.F("ord.reason",
+        L.Dec(r.Velocity),
+        L.Dec(r.SeasonFactor, 2),
+        r.CoverageDays,
+        L.Days((int)Math.Ceiling(r.LeadTimeDays)),
+        L.Int(r.SafetyStock),
+        L.Int(r.Stock),
+        L.Int(r.Suggested));
+
+    private async Task SendAsync(Wholesaler w)
+    {
+        var lines = Basket.Where(b => Qty(b) > 0).ToList();
+        if (lines.Count == 0)
+        {
+            return;
+        }
+
+        _busy = true;
+        var items = lines.Select(l => ActionFactory.ForOrderLine(l, Qty(l))).ToList();
+        _sent.Add(w.Id);
+        await Runner.RunAsync(items, L.F("ord.done", w.Name), () =>
+        {
+            _sent.Remove(w.Id);
+            StateHasChanged();
+        });
+        _busy = false;
+    }
+
+    private async void OnActionsChanged()
+    {
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    protected override void Dispose(bool disposing) => Actions.Changed -= OnActionsChanged;
+}

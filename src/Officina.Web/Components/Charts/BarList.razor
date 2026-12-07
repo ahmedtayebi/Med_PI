@@ -1,0 +1,63 @@
+@* Ranked horizontal bars as an ordered list: label, bar, figure. Readable without the bars. *@
+@inherits LocalizedComponent
+
+<ol class="bars @(Numbered ? "bars--ranked" : null) @Class" style="--bars-fill: @Fill">
+    @foreach (var (item, i) in Items.Select((x, i) => (x, i)))
+    {
+        <li class="bars__row @(item.Key == HighlightKey ? "is-hl" : null)">
+            @if (Numbered)
+            {
+                <span class="bars__rank num" aria-hidden="true">@(i + 1)</span>
+            }
+            <span class="bars__label">
+                @if (OnPick.HasDelegate)
+                {
+                    <button type="button" class="bars__pick" @onclick="() => OnPick.InvokeAsync(item)">@item.Label</button>
+                }
+                else
+                {
+                    <span class="bars__name">@item.Label</span>
+                }
+                @if (!string.IsNullOrEmpty(item.Sub))
+                {
+                    <span class="bars__sub">@item.Sub</span>
+                }
+            </span>
+            <span class="bars__track" aria-hidden="true"><span class="bars__fill" style="inline-size: @Pct(item.Value)"></span></span>
+            <span class="bars__value">
+                @if (IsMoney)
+                {
+                    <Money Value="item.Value" Size="Money.MoneySize.Xs" />
+                }
+                else
+                {
+                    <span class="num">@(item.Display ?? L.Int((long)item.Value))</span>
+                }
+            </span>
+            @if (Extra is not null)
+            {
+                <span class="bars__extra">@Extra(item)</span>
+            }
+        </li>
+    }
+</ol>
+
+@code {
+    public sealed record Bar(string Key, string Label, string? Sub, decimal Value, string? Display = null, object? Tag = null);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Bar> Items { get; set; } = [];
+    [Parameter] public bool IsMoney { get; set; } = true;
+    [Parameter] public bool Numbered { get; set; }
+    [Parameter] public string Fill { get; set; } = "var(--ink-2)";
+    [Parameter] public string? HighlightKey { get; set; }
+    [Parameter] public EventCallback<Bar> OnPick { get; set; }
+    [Parameter] public RenderFragment<Bar>? Extra { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private string Pct(decimal v)
+    {
+        var max = Items.Count == 0 ? 0 : Items.Max(i => i.Value);
+        var p = max <= 0 ? 0 : (double)(v / max) * 100;
+        return p.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+    }
+}

@@ -1,0 +1,70 @@
+@* Few labelled points on two axes. Labels sit beside their dot; the "better" corner is named. Mirrors in RTL. *@
+@inherits LocalizedComponent
+@using static Officina.Web.Components.Charts.ChartMath
+
+<svg class="sp" viewBox="0 0 @W @H" aria-hidden="true" focusable="false">
+    @for (var i = 0; i <= XTicks; i++)
+    {
+        var v = XMin + ((XMax - XMin) * i / XTicks);
+        var x = Px(v);
+        <line class="sp__grid" x1="@N(x)" x2="@N(x)" y1="@Top" y2="@(Top + PlotH)" />
+        <g><text class="sp__tick" x="@N(x)" y="@(Top + PlotH + 16)" text-anchor="middle">@XFormat(v)</text></g>
+    }
+    @for (var i = 0; i <= YTicks; i++)
+    {
+        var v = YMin + ((YMax - YMin) * i / YTicks);
+        var y = Py(v);
+        <line class="sp__grid" x1="@N(Px(XMin))" x2="@N(Px(XMax))" y1="@N(y)" y2="@N(y)" />
+        <g><text class="sp__tick" x="@N(Ui.IsRtl ? W - Pad + 4 : Pad - 6)" y="@N(y + 4)" text-anchor="@(Ui.IsRtl ? "start" : "end")" direction="ltr">@YFormat(v)</text></g>
+    }
+    <text class="sp__axis" x="@N((Px(XMin) + Px(XMax)) / 2)" y="@(H - 4)" text-anchor="middle">@XLabel</text>
+    <text class="sp__axis" x="@N(Px(XMin))" y="@(Top - 6)" text-anchor="start">@YLabel</text>
+    <text class="sp__better" x="@N(Px(XMax) + (Ui.IsRtl ? 6 : -6))" y="@(Top + PlotH - 8)" text-anchor="end">@BetterLabel</text>
+
+    @foreach (var p in Points)
+    {
+        var x = Px(p.X);
+        var y = Py(p.Y);
+        var hl = p.Key == HighlightKey;
+        // Label goes toward the plot centre so it never leaves the frame.
+        var toward = x > W / 2.0 ? -1 : 1;
+        <g class="sp__pt @(hl ? "is-hl" : null)">
+            <title>@p.Label · @XFormat(p.X) · @YFormat(p.Y)</title>
+            <circle cx="@N(x)" cy="@N(y)" r="@(hl ? 7 : 5.5)" />
+            <text x="@N(x + (toward * 11))" y="@N(y + 4)" text-anchor="@(toward > 0 ? "start" : "end")" direction="ltr">@p.Label</text>
+        </g>
+    }
+</svg>
+
+@code {
+    public sealed record Point(string Key, string Label, double X, double Y);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Point> Points { get; set; } = [];
+    [Parameter] public double XMin { get; set; }
+    [Parameter] public double XMax { get; set; } = 1;
+    [Parameter] public double YMin { get; set; }
+    [Parameter] public double YMax { get; set; } = 1;
+    [Parameter] public int XTicks { get; set; } = 4;
+    [Parameter] public int YTicks { get; set; } = 4;
+    [Parameter] public Func<double, string> XFormat { get; set; } = v => N(v);
+    [Parameter] public Func<double, string> YFormat { get; set; } = v => N(v);
+    [Parameter] public string? XLabel { get; set; }
+    [Parameter] public string? YLabel { get; set; }
+    [Parameter] public string? BetterLabel { get; set; }
+    [Parameter] public string? HighlightKey { get; set; }
+
+    private const int W = 520;
+    private const int H = 260;
+    private const int Top = 26;
+    private const int Pad = 40;
+    private const int PlotH = H - Top - 42;
+
+    private double Px(double v)
+    {
+        var t = (v - XMin) / (XMax - XMin);
+        var x = Pad + (t * (W - (2 * Pad)));
+        return Ui.IsRtl ? W - x : x;
+    }
+
+    private double Py(double v) => Top + PlotH - ((v - YMin) / (YMax - YMin) * PlotH);
+}

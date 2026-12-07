@@ -1,0 +1,379 @@
+@page "/stock-dormant"
+@inherits LocalizedComponent
+@inject IInventoryService Inventory
+@inject IActionService Actions
+@inject ActionRunner Runner
+@inject DrawerService Drawer
+@inject IClock Clock
+
+<PageTitle>@L["dor.title"] · Officina</PageTitle>
+
+<div class="page dor">
+    <header class="page-head">
+        <div>
+            <h1 tabindex="-1">@L["dor.title"]</h1>
+            <p class="page-sub">@L.F("dor.sub", L.Days(_minDays))</p>
+        </div>
+        <div class="page-head__tools">
+            <span class="meta" id="dor-th">@L["dor.threshold"]</span>
+            <div class="seg" role="radiogroup" aria-labelledby="dor-th">
+                @foreach (var d in Thresholds)
+                {
+                    <button type="button" role="radio" aria-checked="@(_minDays == d ? "true" : "false")" @onclick="() => SetThresholdAsync(d)">@L.Days(d)</button>
+                }
+            </div>
+        </div>
+    </header>
+
+    @if (_error)
+    {
+        <ErrorState OnRetry="LoadAsync" />
+    }
+    else if (_all is null)
+    {
+        <section class="encadre" aria-busy="true" aria-label="@L["state.loading"]">
+            <span class="sk" style="inline-size: 55%; block-size: 30px"></span>
+            <span class="sk" style="inline-size: 35%; block-size: 16px; margin-block-start: 12px"></span>
+        </section>
+        <div class="duo" aria-hidden="true"><span class="sk" style="block-size: 180px"></span><span class="sk" style="block-size: 180px"></span></div>
+    }
+    else
+    {
+        <section class="encadre statement" aria-labelledby="dor-lede">
+            <div class="statement__text">
+                @if (_all.Count > 0)
+                {
+                    <p class="statement__lede" id="dor-lede"><Phrase Template="@L["dor.encadre"]" Args="[_all.Sum(d => d.Value)]" Size="Money.MoneySize.Md" /></p>
+                    <p class="statement__sub">@L.F("dor.encadre.detail", L.Products(_all.Count), L.Products(_all.Count(d => d.DaysSinceSale > 180)))</p>
+                }
+                else
+                {
+                    <p class="statement__lede" id="dor-lede">@L["dor.encadre.none"]</p>
+                }
+            </div>
+            @if (_topTransfers.Count > 0)
+            {
+                <div class="statement__act">
+                    <button type="button" class="btn btn--primary btn--lg" @onclick="TransferTopAsync" disabled="@_busy">
+                        <Icon Name="transfer" />@L.F("dor.cta.top", _topTransfers.Count)
+                    </button>
+                </div>
+            }
+        </section>
+
+        @if (_all.Count > 0)
+        {
+            <div class="duo">
+                <ChartFrame Id="dor-age" Title="@L["dor.chart.title"]" Summary="@L.F("dor.chart.summary", L.Money(Buckets[2].Value))">
+                    <BarList Items="Buckets" Fill="var(--src-dormant)" />
+                </ChartFrame>
+                <ChartFrame Id="dor-fam" Title="@L["dor.family.title"]" Summary="@FamilySummary">
+                    <BarList Items="Families" Fill="var(--ink-2)" OnPick="PickFamily" HighlightKey="@FamilyFilter" />
+                </ChartFrame>
+            </div>
+        }
+
+        <section aria-labelledby="dor-list" class="dor__list">
+            <h2 id="dor-list" class="sr-only">@L["dor.title"]</h2>
+            <div class="toolbar">
+                <label class="field">
+                    <span>@L["exp.filter.family"]</span>
+                    <select class="select" @bind="FamilyFilter" @bind:after="Refilter">
+                        <option value="">@L["common.allf"]</option>
+                        @foreach (var f in _families)
+                        {
+                            <option value="@f">@L.Family(f)</option>
+                        }
+                    </select>
+                </label>
+                <span class="toolbar__end meta" aria-live="polite">@L.Products(_rows.Count) · <Money Value="_rows.Sum(r => r.Value)" Size="Money.MoneySize.Xs" /></span>
+            </div>
+
+            @if (_selected.Count > 0)
+            {
+                <div class="bulkbar" role="region" aria-label="@L.F("common.selected", _selected.Count)">
+                    <span class="bulkbar__count">@L.Products(SelectedRows.Count) · @L.Money(SelectedRows.Sum(r => r.Value))</span>
+                    <div class="bulkbar__acts">
+                        <button type="button" class="btn btn--primary" @onclick="() => BulkAsync(ActionKind.Transfer)" disabled="@_busy"><Icon Name="transfer" />@L.Verb(ActionKind.Transfer)</button>
+                        <button type="button" class="btn" @onclick="() => BulkAsync(ActionKind.Promote)" disabled="@_busy"><Icon Name="promote" />@L.Verb(ActionKind.Promote)</button>
+                        <button type="button" class="btn" @onclick="() => BulkAsync(ActionKind.ReturnToWholesaler)" disabled="@_busy"><Icon Name="return" />@L.Verb(ActionKind.ReturnToWholesaler)</button>
+                        <button type="button" class="btn" @onclick="() => _selected.Clear()">@L["common.clear"]</button>
+                    </div>
+                </div>
+            }
+
+            @if (_rows.Count == 0)
+            {
+                <div class="state">
+                    @if (_all.Count == 0)
+                    {
+                        <h3>@L["dor.encadre.none"]</h3>
+                    }
+                    else
+                    {
+                        <p>@L["state.empty.filters"]</p>
+                        <button type="button" class="btn" @onclick="ResetFilters">@L["state.reset.filters"]</button>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="table-wrap table-wrap--tall" tabindex="0" aria-label="@L["dor.title"]">
+                    <table class="table dor__table">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="td-check">
+                                    <input type="checkbox" class="check" aria-label="@L["common.select.all"]" checked="@AllSelected" @onchange="ToggleAll" />
+                                </th>
+                                <SortHeader Label="@L["dor.col.product"]" Key="name" State="_sort" OnChange="Resort" />
+                                <SortHeader Label="@L["dor.col.stock"]" Key="units" State="_sort" OnChange="Resort" Num="true" />
+                                <SortHeader Label="@L["dor.col.value"]" Key="value" State="_sort" OnChange="Resort" Num="true" />
+                                <SortHeader Label="@L["dor.col.last"]" Key="since" State="_sort" OnChange="Resort" Num="true" />
+                                <SortHeader Label="@L["dor.col.year"]" Key="year" State="_sort" OnChange="Resort" Num="true" DefaultDescending="false" />
+                                <SortHeader Label="@L["dor.col.expiry"]" Key="expiry" State="_sort" OnChange="Resort" DefaultDescending="false" />
+                                <th scope="col">@L["dor.col.action"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <Virtualize Items="_rows" Context="d" ItemSize="53" OverscanCount="8" SpacerElement="tr">
+                                <tr @key="d.Product.Id" class="@(_selected.Contains(d.Product.Id) ? "is-selected" : null)">
+                                    <td class="td-check">
+                                        <input type="checkbox" class="check" aria-label="@L.F("common.select.row", d.Product.Name)"
+                                               checked="@_selected.Contains(d.Product.Id)" @onchange="() => Toggle(d.Product.Id)" />
+                                    </td>
+                                    <td class="td-product">
+                                        <button type="button" class="link-btn" @onclick="() => Drawer.Open(d.Product.Id)" aria-label="@L.F("common.open.sheet", d.Product.Name)">
+                                            <ProductLockup Product="d.Product" />
+                                        </button>
+                                    </td>
+                                    <td class="num">@L.Int(d.Units)</td>
+                                    <td class="num"><Money Value="d.Value" Size="Money.MoneySize.Xs" /></td>
+                                    <td class="num">
+                                        @if (d.LastSale is { } ls)
+                                        {
+                                            <span>@L.Ago(d.DaysSinceSale)</span><span class="cell-sub">@L.DateShort(ls)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="t-3">@L["dor.never"]</span>
+                                        }
+                                    </td>
+                                    <td class="num">@L.Int(d.UnitsSoldLastYear)</td>
+                                    <td>
+                                        <span class="ltr">@Format.Expiry(d.NearestExpiry)</span>
+                                    </td>
+                                    <td>
+                                        <div class="dor__act">
+                                            <span class="chip @WhyChip(d.Recommended)">@L["dor.why." + d.Recommended]</span>
+                                            <button type="button" class="btn" @onclick="() => ActOneAsync(d)" disabled="@_busy">
+                                                <Icon Name="@ActionText.Icon(d.Recommended)" />@L.Verb(d.Recommended)
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </Virtualize>
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private static readonly int[] Thresholds = [90, 180, 365];
+    private const int TopCount = 10;
+
+    private List<DormantItem>? _all;
+    private List<DormantItem> _rows = [];
+    private List<DormantItem> _topTransfers = [];
+    private List<Family> _families = [];
+    private readonly HashSet<int> _selected = [];
+    private readonly HashSet<int> _hidden = [];
+    private readonly SortState _sort = new("value");
+    private int _minDays = 90;
+    private bool _error;
+    private bool _busy;
+
+    private string FamilyFilter { get; set; } = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Actions.Changed += OnActionsChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = false;
+        try
+        {
+            _all = (await Inventory.GetDormantAsync(_minDays)).ToList();
+            _hidden.Clear();
+            _selected.RemoveWhere(id => _all.All(d => d.Product.Id != id));
+            _families = _all.Select(d => d.Product.Family).Distinct().OrderBy(f => L.Family(f), StringComparer.Ordinal).ToList();
+            _topTransfers = _all.Where(d => d.Recommended == ActionKind.Transfer).OrderByDescending(d => d.Value).Take(TopCount).ToList();
+            Refilter();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = true;
+        }
+    }
+
+    private async Task SetThresholdAsync(int days)
+    {
+        _minDays = days;
+        _all = null;
+        await LoadAsync();
+    }
+
+    private void Refilter()
+    {
+        if (_all is null)
+        {
+            return;
+        }
+
+        IEnumerable<DormantItem> q = _all.Where(d => !_hidden.Contains(d.Product.Id));
+        if (Enum.TryParse<Family>(FamilyFilter, out var fam))
+        {
+            q = q.Where(d => d.Product.Family == fam);
+        }
+
+        _rows = q.ToList();
+        Resort();
+    }
+
+    private void Resort()
+    {
+        _rows = _sort.Key switch
+        {
+            "name" => _sort.Apply(_rows, r => r.Product.Name).ToList(),
+            "units" => _sort.Apply(_rows, r => r.Units).ToList(),
+            "since" => _sort.Apply(_rows, r => r.DaysSinceSale).ToList(),
+            "year" => _sort.Apply(_rows, r => r.UnitsSoldLastYear).ToList(),
+            "expiry" => _sort.Apply(_rows, r => r.NearestExpiry).ToList(),
+            _ => _sort.Apply(_rows, r => r.Value).ToList(),
+        };
+    }
+
+    private void PickFamily(BarList.Bar bar)
+    {
+        FamilyFilter = FamilyFilter == bar.Key ? "" : bar.Key;
+        Refilter();
+    }
+
+    private void ResetFilters()
+    {
+        FamilyFilter = "";
+        Refilter();
+    }
+
+    private IReadOnlyList<BarList.Bar> Buckets
+    {
+        get
+        {
+            var src = _all ?? [];
+            (int From, int To)[] ranges = [(0, 180), (181, 365), (366, int.MaxValue)];
+            return ranges.Select((r, i) =>
+            {
+                var inRange = src.Where(d => d.DaysSinceSale >= r.From && d.DaysSinceSale <= r.To).ToList();
+                return new BarList.Bar($"b{i}", L[$"dor.bucket.{i}"], L.Products(inRange.Count), inRange.Sum(d => d.Value));
+            }).ToList();
+        }
+    }
+
+    private IReadOnlyList<BarList.Bar> Families =>
+        (_all ?? [])
+            .GroupBy(d => d.Product.Family)
+            .Select(g => new BarList.Bar(g.Key.ToString(), L.Family(g.Key), L.Products(g.Count()), g.Sum(d => d.Value)))
+            .OrderByDescending(b => b.Value)
+            .Take(6)
+            .ToList();
+
+    private string FamilySummary
+    {
+        get
+        {
+            var top = Families.FirstOrDefault();
+            return top is null ? "" : L.F("dor.family.summary", top.Label, L.Money(top.Value));
+        }
+    }
+
+    private static string WhyChip(ActionKind k) => k switch
+    {
+        ActionKind.Promote => "chip--ok",
+        ActionKind.ReturnToWholesaler => "chip--info",
+        _ => "chip--warning",
+    };
+
+    private List<DormantItem> SelectedRows => _rows.Where(r => _selected.Contains(r.Product.Id)).ToList();
+
+    private bool AllSelected => _rows.Count > 0 && _rows.All(r => _selected.Contains(r.Product.Id));
+
+    private void Toggle(int id)
+    {
+        if (!_selected.Remove(id))
+        {
+            _selected.Add(id);
+        }
+    }
+
+    private void ToggleAll()
+    {
+        if (AllSelected)
+        {
+            _selected.Clear();
+            return;
+        }
+
+        foreach (var r in _rows)
+        {
+            _selected.Add(r.Product.Id);
+        }
+    }
+
+    private Task ActOneAsync(DormantItem d) => RunManyAsync([d], d.Recommended);
+
+    private Task BulkAsync(ActionKind kind) => RunManyAsync(SelectedRows, kind);
+
+    private Task TransferTopAsync() => RunManyAsync(_topTransfers, ActionKind.Transfer);
+
+    private async Task RunManyAsync(List<DormantItem> rows, ActionKind kind)
+    {
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        _busy = true;
+        foreach (var r in rows)
+        {
+            _hidden.Add(r.Product.Id);
+            _selected.Remove(r.Product.Id);
+        }
+
+        Refilter();
+        var items = rows.Select(r => ActionFactory.ForDormant(r, kind)).ToList();
+        await Runner.RunAsync(items, Runner.DoneMessage(items), () =>
+        {
+            foreach (var r in rows)
+            {
+                _hidden.Remove(r.Product.Id);
+            }
+
+            Refilter();
+            StateHasChanged();
+        });
+        _busy = false;
+    }
+
+    private async void OnActionsChanged()
+    {
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    protected override void Dispose(bool disposing) => Actions.Changed -= OnActionsChanged;
+}

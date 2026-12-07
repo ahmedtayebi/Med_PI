@@ -1,0 +1,40 @@
+@* Simple column chart on the construction grid. Time runs with the reading direction (mirrored in RTL). *@
+@inherits LocalizedComponent
+
+<svg class="cols" viewBox="0 0 @W @H" width="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+    @for (var g = 1; g <= 3; g++)
+    {
+        var y = Top + (PlotH * (3 - g) / 3.0);
+        <line x1="0" x2="@W" y1="@F(y)" y2="@F(y)" class="cols__grid" />
+    }
+    <line x1="0" x2="@W" y1="@F(Top + PlotH)" y2="@F(Top + PlotH)" class="cols__base" />
+    @for (var i = 0; i < Values.Count; i++)
+    {
+        var idx = Ui.IsRtl ? Values.Count - 1 - i : i;
+        var v = Values[idx];
+        var slot = (double)W / Values.Count;
+        var bw = Math.Min(28, slot * 0.62);
+        var x = (slot * i) + ((slot - bw) / 2);
+        var h = Max <= 0 ? 0 : PlotH * v / Max;
+        <rect x="@F(x)" y="@F(Top + PlotH - h)" width="@F(bw)" height="@F(Math.Max(h, v > 0 ? 1 : 0))"
+              class="cols__bar @(Highlight == idx ? "is-hi" : null)" />
+        <g><text x="@F(x + (bw / 2))" y="@F(H - 4)" class="cols__lbl" text-anchor="middle">@Labels[idx]</text></g>
+        @if (Highlight == idx && v > 0)
+        {
+            <g><text x="@F(x + (bw / 2))" y="@F(Top + PlotH - h - 5)" class="cols__val" text-anchor="middle">@L.Int((long)v)</text></g>
+        }
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<double> Values { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<string> Labels { get; set; } = [];
+    [Parameter] public int? Highlight { get; set; }
+    [Parameter] public int W { get; set; } = 440;
+    [Parameter] public int H { get; set; } = 130;
+
+    private const int Top = 16;
+    private int PlotH => H - Top - 22;
+    private double Max => Values.Count == 0 ? 0 : Values.Max();
+    private static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}

@@ -1,0 +1,64 @@
+@* Several lines over the same months. One is highlighted in the accent, the others recede. Mirrors in RTL. *@
+@inherits LocalizedComponent
+@using static Officina.Web.Components.Charts.ChartMath
+
+<svg class="lc" viewBox="0 0 @W @H" aria-hidden="true" focusable="false">
+    @for (var i = 0; i <= YTicks; i++)
+    {
+        var v = YMin + ((YMax - YMin) * i / YTicks);
+        var y = Py(v);
+        <line class="lc__grid" x1="@N(Px(0))" x2="@N(Px(Labels.Count - 1))" y1="@N(y)" y2="@N(y)" />
+        <g><text class="lc__tick" x="@N(Ui.IsRtl ? W - PadS + 6 : PadS - 6)" y="@N(y + 4)" text-anchor="@(Ui.IsRtl ? "start" : "end")" direction="ltr">@YFormat(v)</text></g>
+    }
+    @for (var i = 0; i < Labels.Count; i++)
+    {
+        <g><text class="lc__x" x="@N(Px(i))" y="@(H - 6)" text-anchor="middle">@Labels[i]</text></g>
+    }
+    @foreach (var s in Lines.OrderBy(s => s.Key == HighlightKey))
+    {
+        var hl = s.Key == HighlightKey;
+        <g class="lc__line @(hl ? "is-hl" : null)">
+            <title>@s.Label</title>
+            <polyline points="@Points(s)" />
+            @if (hl)
+            {
+                for (var i = 0; i < s.Values.Count; i++)
+                {
+                    <circle cx="@N(Px(i))" cy="@N(Py(s.Values[i]))" r="3.5" />
+                }
+                var last = s.Values.Count - 1;
+                <g><text class="lc__end" x="@N(Px(last) + (Ui.IsRtl ? -8 : 8))" y="@N(Py(s.Values[last]) + 4)" text-anchor="start">@YFormat(s.Values[last])</text></g>
+            }
+        </g>
+    }
+</svg>
+
+@code {
+    public sealed record Line(string Key, string Label, IReadOnlyList<double> Values);
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Labels { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<Line> Lines { get; set; } = [];
+    [Parameter] public string? HighlightKey { get; set; }
+    [Parameter] public double YMin { get; set; }
+    [Parameter] public double YMax { get; set; } = 1;
+    [Parameter] public int YTicks { get; set; } = 4;
+    [Parameter] public Func<double, string> YFormat { get; set; } = v => N(v);
+
+    private const int W = 520;
+    private const int H = 230;
+    private const int Top = 12;
+    private const int PadS = 44;
+    private const int PadE = 52;
+    private const int PlotH = H - Top - 28;
+
+    private double Px(int i)
+    {
+        var n = Math.Max(1, Labels.Count - 1);
+        var x = PadS + ((double)i / n * (W - PadS - PadE));
+        return Ui.IsRtl ? W - x : x;
+    }
+
+    private double Py(double v) => Top + PlotH - ((Math.Clamp(v, YMin, YMax) - YMin) / (YMax - YMin) * PlotH);
+
+    private string Points(Line s) => string.Join(' ', s.Values.Select((v, i) => $"{N(Px(i))},{N(Py(v))}"));
+}

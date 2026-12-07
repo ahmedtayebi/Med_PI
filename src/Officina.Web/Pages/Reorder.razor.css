@@ -1,0 +1,160 @@
+.ord__baskets {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Tabs read like file folders: the selected basket joins its panel. */
+.ord__tabs {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    padding-inline: 2px;
+    scrollbar-width: thin;
+}
+
+.ord__tab {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-inline-size: 11rem;
+    padding: var(--sp-2) var(--sp-4) 10px;
+    border: var(--hair) solid var(--rule);
+    border-block-end: 0;
+    border-radius: var(--r-2) var(--r-2) 0 0;
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    position: relative;
+    top: 1px;
+    transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.ord__tab:hover {
+    background: var(--surface);
+    color: var(--ink);
+}
+
+.ord__tab[aria-selected="true"] {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--rule-2);
+    box-shadow: inset 0 2px 0 var(--accent);
+    z-index: 1;
+}
+
+.ord__tab-name {
+    font-weight: 640;
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+}
+
+.ord__tab-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    font-size: var(--fs-xs);
+    color: var(--ink-2);
+}
+
+.ord__urgent-n {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--src-expiry);
+    font-weight: 640;
+}
+
+.ord__panel {
+    border-color: var(--rule-2);
+    border-start-start-radius: 0;
+    padding: var(--sp-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+}
+
+.ord__panel:focus-visible {
+    outline: 2px solid var(--focus);
+}
+
+.ord__panel-head {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2) var(--sp-5);
+    flex-wrap: wrap;
+}
+
+.ord__panel-head .meta {
+    margin-inline-end: auto;
+}
+
+.ord__wrap {
+    border-color: var(--rule);
+}
+
+.ord__table td {
+    block-size: 52px;
+}
+
+.ord__season {
+    color: var(--ink-2);
+}
+
+.ord__season.is-up {
+    color: var(--accent);
+    font-weight: 640;
+}
+
+.ord__season.is-down {
+    color: var(--ink-3);
+}
+
+.ord__table ::deep svg.is-open {
+    transform: rotate(180deg);
+}
+
+.ord__table ::deep svg {
+    transition: transform var(--dur-2) var(--ease-out);
+}
+
+.ord__why-row td {
+    block-size: auto;
+    padding-block: 0 var(--sp-3);
+    background: var(--surface-2);
+    white-space: normal;
+}
+
+.ord__why-row:hover {
+    background: transparent !important;
+}
+
+.ord__why {
+    font-size: var(--fs-sm);
+    color: var(--ink-2);
+    padding-block-start: var(--sp-2);
+    font-variant-numeric: tabular-nums;
+}
+
+.ord__foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--sp-5);
+    flex-wrap: wrap;
+    padding-block-start: var(--sp-2);
+}
+
+.ord__total {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--sp-2);
+    color: var(--ink-2);
+    font-size: var(--fs-sm);
+}
+
+.ord__empty {
+    border-style: dashed;
+}

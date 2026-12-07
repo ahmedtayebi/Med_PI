@@ -1,0 +1,363 @@
+@page "/remboursements"
+@inherits LocalizedComponent
+@inject IReimbursementService ClaimsData
+@inject IActionService Actions
+@inject ActionRunner Runner
+@inject IClock Clock
+
+<PageTitle>@L["clm.title"] · Officina</PageTitle>
+
+<div class="page clm">
+    <header class="page-head">
+        <div>
+            <h1 tabindex="-1">@L["clm.title"]</h1>
+            <p class="page-sub">@L["clm.sub"]</p>
+        </div>
+    </header>
+
+    @if (_error)
+    {
+        <ErrorState OnRetry="LoadAsync" />
+    }
+    else if (_summary is null)
+    {
+        <section class="encadre" aria-busy="true" aria-label="@L["state.loading"]">
+            <span class="sk" style="inline-size: 70%; block-size: 30px"></span>
+            <span class="sk" style="inline-size: 40%; block-size: 16px; margin-block-start: 12px"></span>
+        </section>
+        <div class="duo" aria-hidden="true"><span class="sk" style="block-size: 240px"></span><span class="sk" style="block-size: 240px"></span></div>
+    }
+    else
+    {
+        var outstanding = _summary.Pending + _summary.Late + _summary.RejectedOpen;
+        <section class="encadre clm__encadre" aria-labelledby="clm-lede">
+            <div class="statement">
+                <div class="statement__text">
+                    <p class="statement__lede" id="clm-lede">
+                        <Phrase Template="@L["clm.encadre"]" Args="[outstanding, _summary.Late, _summary.RejectedOpen]" Size="Money.MoneySize.Md" />
+                    </p>
+                    <p class="statement__sub">@L.F("clm.encadre.delay", L.Days((int)Math.Round(AvgDays(Payer.Cnas))), L.Days((int)Math.Round(AvgDays(Payer.Casnos))))</p>
+                </div>
+                <div class="statement__act">
+                    @foreach (var payer in LatePayers)
+                    {
+                        <button type="button" class="btn btn--primary btn--lg" @onclick="() => ChaseAsync(payer)" disabled="@_busy">
+                            <Icon Name="send" />@L.F("verb.ChaseClaims", L.Payer(payer))
+                        </button>
+                    }
+                </div>
+            </div>
+            <dl class="ledger">
+                <div class="ledger__item">
+                    <dt>@L["clm.kpi.pending"]</dt>
+                    <dd><Money Value="_summary.Pending" Size="Money.MoneySize.Sm" /><span class="cell-sub">@L.Batches(_summary.PendingBatches)</span></dd>
+                </div>
+                <div class="ledger__item">
+                    <dt><span class="mark mark--claims" aria-hidden="true"></span>@L["clm.kpi.late"]</dt>
+                    <dd><Money Value="_summary.Late" Size="Money.MoneySize.Sm" /><span class="cell-sub">@L.Batches(_summary.LateBatches)</span></dd>
+                </div>
+                <div class="ledger__item">
+                    <dt><span class="mark mark--claims" aria-hidden="true"></span>@L["clm.kpi.rejected"]</dt>
+                    <dd><Money Value="_summary.RejectedOpen" Size="Money.MoneySize.Sm" /><span class="cell-sub">@L.Batches(_summary.RejectedBatches)</span></dd>
+                </div>
+                <div class="ledger__item">
+                    <dt>@L["clm.kpi.paid"]</dt>
+                    <dd><Money Value="_summary.PaidLast30" Size="Money.MoneySize.Sm" Class="money--muted" /></dd>
+                </div>
+            </dl>
+        </section>
+
+        <div class="duo">
+            <ChartFrame Id="clm-reasons" Title="@L["clm.reasons.title"]" Summary="@ReasonsSummary">
+                <ChildContent>
+                    @if (_reasons.Count == 0)
+                    {
+                        <p class="meta">@L["clm.reasons.none"]</p>
+                    }
+                    else
+                    {
+                        <BarList Items="ReasonBars" Fill="var(--src-claims)">
+                            <Extra Context="bar">
+                                <span class="clm__fix" title="@L["clm.reasons.fix"]">@L.ReasonFix((RejectionReason)bar.Tag!)</span>
+                            </Extra>
+                        </BarList>
+                    }
+                </ChildContent>
+            </ChartFrame>
+
+            <ChartFrame Id="clm-age" Title="@L["clm.ageing.title"]" Summary="@AgeingSummary">
+                <ChildContent>
+                    <StackedColumns Categories="AgeLabels" Series="AgeSeries" W="520" H="210" BarRatio="0.62" Highlight="@LateStart" />
+                </ChildContent>
+                <Legend>
+                    <span class="lg"><span class="lg__sw" style="background: var(--src-claims)"></span>CNAS</span>
+                    <span class="lg"><span class="lg__sw" style="background: var(--ser-4)"></span>CASNOS</span>
+                </Legend>
+                <Table>
+                    <table class="table">
+                        <caption class="sr-only">@L["clm.ageing.title"]</caption>
+                        <thead><tr><th scope="col">@L["clm.col.age"]</th><th scope="col" class="num">CNAS</th><th scope="col" class="num">CASNOS</th></tr></thead>
+                        <tbody>
+                            @for (var i = 0; i < _ageing.Count; i++)
+                            {
+                                var a = _ageing[i];
+                                <tr><th scope="row">@AgeLabels[i]</th><td class="num"><Money Value="a.Cnas" Size="Money.MoneySize.Xs" /></td><td class="num"><Money Value="a.Casnos" Size="Money.MoneySize.Xs" /></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </Table>
+            </ChartFrame>
+        </div>
+
+        <section class="clm__batches" aria-labelledby="clm-b">
+            <div class="section-head">
+                <h2 id="clm-b">@L["clm.batches.title"]</h2>
+            </div>
+            <div class="toolbar">
+                <div class="seg" role="radiogroup" aria-label="@L["clm.filter.status"]">
+                    @foreach (var s in StatusFilters)
+                    {
+                        <button type="button" role="radio" aria-checked="@(_status == s ? "true" : "false")" @onclick="() => SetStatus(s)">
+                            @(s is null ? L["common.all"] : L.Status(s.Value)) <span class="seg__n">@L.Int(CountFor(s))</span>
+                        </button>
+                    }
+                </div>
+                <div class="seg" role="radiogroup" aria-label="@L["clm.filter.payer"]">
+                    @foreach (var p in PayerFilters)
+                    {
+                        <button type="button" role="radio" aria-checked="@(_payer == p ? "true" : "false")" @onclick="() => SetPayer(p)">
+                            @(p is null ? L["common.allf"] : L.Payer(p.Value))
+                        </button>
+                    }
+                </div>
+                <span class="toolbar__end meta" aria-live="polite">@L.Batches(_rows.Count) · <Money Value="_rows.Sum(r => r.Amount)" Size="Money.MoneySize.Xs" /></span>
+            </div>
+
+            @if (_rows.Count == 0)
+            {
+                <div class="state"><p>@L["state.empty.filters"]</p></div>
+            }
+            else
+            {
+                <div class="table-wrap table-wrap--tall" tabindex="0" aria-labelledby="clm-b">
+                    <table class="table clm__table">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["clm.col.id"]</th>
+                                <th scope="col">@L["clm.col.payer"]</th>
+                                <SortHeader Label="@L["clm.col.submitted"]" Key="date" State="_sort" OnChange="Refilter" />
+                                <th scope="col" class="num">@L["clm.col.invoices"]</th>
+                                <SortHeader Label="@L["clm.col.amount"]" Key="amount" State="_sort" OnChange="Refilter" Num="true" />
+                                <th scope="col">@L["clm.col.status"]</th>
+                                <th scope="col" class="num">@L["clm.col.rejected"]</th>
+                                <th scope="col"><span class="sr-only">@L["dor.col.action"]</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <Virtualize Items="_rows" Context="c" ItemSize="53" OverscanCount="8" SpacerElement="tr">
+                                @{
+                                    var st = StatusOf(c);
+                                    var handled = IsHandled(c);
+                                }
+                                <tr @key="c.Id">
+                                    <td><span class="ltr w-600">@c.Id</span><span class="cell-sub">@c.PaymentCentre</span></td>
+                                    <td>@L.Payer(c.Payer)</td>
+                                    <td>@L.DateShort(c.SubmittedOn)<span class="cell-sub">@L.F("common.days.short", Clock.Today.DayNumber - c.SubmittedOn.DayNumber)</span></td>
+                                    <td class="num">@L.Int(c.InvoiceCount)</td>
+                                    <td class="num"><Money Value="c.Amount" Size="Money.MoneySize.Xs" /></td>
+                                    <td>
+                                        @if (handled)
+                                        {
+                                            <span class="chip chip--ok"><Icon Name="check" Size="12" />@L["clm.handled"]</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="chip @StatusChip(st)">@L.Status(st)</span>
+                                        }
+                                        @if (c.PaidOn is { } paid)
+                                        {
+                                            <span class="cell-sub">@L.F("clm.paidOn", L.DateShort(paid))</span>
+                                        }
+                                    </td>
+                                    <td class="num">
+                                        @if (c.AmountRejected > 0)
+                                        {
+                                            <Money Value="c.AmountRejected" Size="Money.MoneySize.Xs" />
+                                            <span class="cell-sub">@L.Reason(c.Rejections.MaxBy(r => r.Amount)!.Reason)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="t-3">—</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (!handled && st == ClaimStatus.Late)
+                                        {
+                                            <button type="button" class="btn" @onclick="() => ActOneAsync(ActionFactory.ChaseOne(c))" disabled="@_busy"><Icon Name="send" />@L["clm.chase.one"]</button>
+                                        }
+                                        else if (!handled && st == ClaimStatus.Rejected)
+                                        {
+                                            <button type="button" class="btn" @onclick="() => ActOneAsync(ActionFactory.Resubmit(c))" disabled="@_busy"><Icon Name="fix" />@L.Verb(ActionKind.ResubmitClaim)</button>
+                                        }
+                                    </td>
+                                </tr>
+                            </Virtualize>
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private static readonly ClaimStatus?[] StatusFilters = [null, ClaimStatus.Late, ClaimStatus.Rejected, ClaimStatus.Pending, ClaimStatus.Paid];
+    private static readonly Payer?[] PayerFilters = [null, Payer.Cnas, Payer.Casnos];
+
+    private ClaimsSummary? _summary;
+    private List<ClaimBatch> _batches = [];
+    private List<ClaimBatch> _rows = [];
+    private IReadOnlyList<AgeingBucket> _ageing = [];
+    private IReadOnlyList<ReasonTotal> _reasons = [];
+    private readonly SortState _sort = new("date");
+    private ClaimStatus? _status = ClaimStatus.Late;
+    private Payer? _payer;
+    private bool _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Actions.Changed += OnActionsChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = false;
+        try
+        {
+            var sTask = ClaimsData.GetSummaryAsync();
+            var bTask = ClaimsData.GetBatchesAsync();
+            var aTask = ClaimsData.GetAgeingAsync();
+            var rTask = ClaimsData.GetRejectionReasonsAsync(182);
+            _batches = (await bTask).ToList();
+            _ageing = await aTask;
+            _reasons = await rTask;
+            _summary = await sTask;
+            if (_status is { } s && CountFor(s) == 0)
+            {
+                _status = null;
+            }
+
+            Refilter();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = true;
+        }
+    }
+
+    private ClaimStatus StatusOf(ClaimBatch c) => c.Status;
+
+    private bool IsHandled(ClaimBatch c) =>
+        (c.Status == ClaimStatus.Late && (Actions.IsDone($"chase-batch-{c.Id}") || Actions.IsDone($"chase-{c.Payer.ToString().ToLowerInvariant()}")))
+        || (c.Status == ClaimStatus.Rejected && Actions.IsDone($"resub-{c.Id}"));
+
+    private int CountFor(ClaimStatus? s) => _batches.Count(c => (s is null || c.Status == s) && (_payer is null || c.Payer == _payer));
+
+    private void SetStatus(ClaimStatus? s)
+    {
+        _status = s;
+        Refilter();
+    }
+
+    private void SetPayer(Payer? p)
+    {
+        _payer = p;
+        Refilter();
+    }
+
+    private void Refilter()
+    {
+        var q = _batches.Where(c => (_status is null || c.Status == _status) && (_payer is null || c.Payer == _payer));
+        _rows = (_sort.Key == "amount" ? _sort.Apply(q, c => c.Amount) : _sort.Apply(q, c => c.SubmittedOn)).ToList();
+    }
+
+    private double AvgDays(Payer p)
+    {
+        var paid = _batches.Where(c => c.Payer == p && c.PaidOn is not null && Clock.Today.DayNumber - c.SubmittedOn.DayNumber <= 180).ToList();
+        return paid.Count == 0 ? 0 : paid.Average(c => c.PaidOn!.Value.DayNumber - c.SubmittedOn.DayNumber);
+    }
+
+    private IEnumerable<Payer> LatePayers => _batches
+        .Where(c => c.Status == ClaimStatus.Late && !IsHandled(c))
+        .Select(c => c.Payer)
+        .Distinct()
+        .Order();
+
+    private static string StatusChip(ClaimStatus s) => s switch
+    {
+        ClaimStatus.Late => "chip--warning",
+        ClaimStatus.Rejected => "chip--danger",
+        ClaimStatus.Paid => "chip--line",
+        _ => "chip--info",
+    };
+
+    private IReadOnlyList<BarList.Bar> ReasonBars => _reasons
+        .Take(6)
+        .Select(r => new BarList.Bar(r.Reason.ToString(), L.Reason(r.Reason), L.Invoices(r.InvoiceCount), r.Amount, Tag: r.Reason))
+        .ToList();
+
+    private string ReasonsSummary => _reasons.Count == 0
+        ? ""
+        : L.F("clm.reasons.summary", L.Reason(_reasons[0].Reason), L.Money(_reasons[0].Amount));
+
+    private List<string> AgeLabels => _ageing
+        .Select(a => a.ToDays is { } to ? L.F("clm.ageing.bucket", a.FromDays, to) : L.F("clm.ageing.bucket.open", a.FromDays - 1))
+        .ToList();
+
+    private List<StackedColumns.Serie> AgeSeries =>
+    [
+        new("CNAS", "var(--src-claims)", _ageing.Select(a => a.Cnas).ToList()),
+        new("CASNOS", "var(--ser-4)", _ageing.Select(a => a.Casnos).ToList()),
+    ];
+
+    private int? LateStart
+    {
+        get
+        {
+            for (var i = 0; i < _ageing.Count; i++)
+            {
+                if (_ageing[i].FromDays > 30)
+                {
+                    return i;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    private string AgeingSummary => L.F("clm.ageing.summary", L.Money(_ageing.Where(a => a.FromDays > 30).Sum(a => a.Cnas + a.Casnos)));
+
+    private async Task ChaseAsync(Payer payer)
+    {
+        var late = _batches.Where(c => c.Payer == payer && c.Status == ClaimStatus.Late && !IsHandled(c)).ToList();
+        await ActOneAsync(ActionFactory.ChaseLate(payer, late));
+    }
+
+    private async Task ActOneAsync(ActionItem item)
+    {
+        _busy = true;
+        await Runner.RunAsync([item], Runner.DoneMessage([item]));
+        _busy = false;
+    }
+
+    private async void OnActionsChanged()
+    {
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    protected override void Dispose(bool disposing) => Actions.Changed -= OnActionsChanged;
+}

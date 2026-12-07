@@ -1,0 +1,58 @@
+.exp__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+}
+
+.exp__list .bulkbar {
+    margin-block-end: calc(var(--sp-3) * -1);
+}
+
+.lg {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--fs-xs);
+    color: var(--ink-2);
+}
+
+.lg__dot {
+    inline-size: 10px;
+    block-size: 10px;
+    border-radius: 50%;
+    border: 1px solid var(--ink-3);
+    background: var(--surface);
+}
+
+.lg__dot.is-risk {
+    background: var(--src-expiry);
+    border-color: var(--src-expiry);
+}
+
+.exp__table td {
+    block-size: 52px;
+}
+
+.exp__table .chip {
+    margin-inline-start: 6px;
+}
+
+.exp__whs {
+    max-inline-size: 13rem;
+}
+
+.exp__whs > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.exp__verb {
+    min-inline-size: 12.5rem;
+    justify-content: flex-start;
+}
+
+@media (max-width: 1279px) {
+    .exp__verb {
+        min-inline-size: 0;
+    }
+}
