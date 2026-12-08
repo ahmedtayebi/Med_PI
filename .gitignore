@@ -1,8 +1,47 @@
+# Build output
 bin/
 obj/
+publish/
+artifacts/
+*.binlog
+
+# Tests and coverage
+TestResults/
+coverage/
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+
+# IDEs and editors
 .vs/
+.vscode/
+.idea/
 *.user
 *.suo
-TestResults/
-publish/
+*.rsuser
+*.userprefs
+*.swp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and local environment (never commit secrets)
+*.log
+.env
+.env.*
+appsettings.*.local.json
+
+# Node (only used by tooling, not by the app)
+node_modules/
+
+# Claude Code: personal settings stay local; launch.json is shared on purpose
 .claude/settings.local.json
+
+# Impeccable working folders (the surface briefs in .impeccable/surfaces are kept)
+.impeccable/mocks/
+.impeccable/questions/
+.impeccable/review/
