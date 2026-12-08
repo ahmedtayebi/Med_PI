@@ -37,7 +37,7 @@
 
 .toast--error {
     background: var(--danger);
-    color: #fff;
+    color: var(--danger-ink);
 }
 
 ::deep .toast__icon {
@@ -50,7 +50,7 @@
 }
 
 .toast--error ::deep .toast__icon {
-    color: #fff;
+    color: var(--danger-ink);
 }
 
 .toast__text {

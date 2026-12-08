@@ -43,6 +43,7 @@ Choices made without asking, as the brief requested. Each one can be reversed; t
 | U16 | Arabic compact amounts use "ألف" and "مليون", not single-letter abbreviations. | "737 أ" is not a convention Algerian readers know. |
 | U17 | The "Données fictives" chip stays visible at every width; the pharmacy name hides first. | The fictional-data label is the legal promise of the demo. |
 | U18 | In Mode garde the dominant chart series is a deeper green than the accent. | A large bright fill glares at night. |
+| U19 | Field borders use `--ctl-border` (≥ 3:1); hairline rules keep the lighter `--rule-2`. Chart titles are `h2` on pages, `h3` in the drawer. | WCAG 1.4.11 for field edges, without heavier dividers everywhere; a heading order with no skipped levels. |
 | U13 | The rail collapses to icons at ≤ 1279 px and becomes a bottom bar at ≤ 719 px. | At 1366 px the full rail fits. Tablets in portrait get the icon rail. |
 
 ## Engineering

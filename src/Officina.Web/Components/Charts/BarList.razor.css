@@ -52,6 +52,7 @@
 }
 
 .bars__pick {
+    min-block-size: 24px;
     background: none;
     border: 0;
     padding: 0;

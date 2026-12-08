@@ -235,7 +235,7 @@ a:hover { color: var(--accent-hover); }
   min-block-size: var(--ctl-h);
   padding: 0 var(--sp-3);
   background: var(--surface);
-  border: var(--hair) solid var(--rule-2);
+  border: var(--hair) solid var(--ctl-border);
   border-radius: var(--r-1);
   font-size: var(--fs-sm);
   color: var(--ink);
@@ -270,6 +270,10 @@ a:hover { color: var(--accent-hover); }
   flex: none;
   transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
 }
+/* 16 px box, 24 px hit area (WCAG 2.5.8). */
+.check { position: relative; }
+.check::after { content: ""; position: absolute; inset: -4px; }
+
 .check::before {
   content: "";
   inline-size: 9px;
@@ -386,6 +390,7 @@ kbd, .kbd {
 .table tbody tr:last-child td { border-block-end: 0; }
 .table td.wrap { white-space: normal; }
 .table .sort {
+  min-block-size: 24px;
   display: inline-flex;
   align-items: center;
   gap: 4px;

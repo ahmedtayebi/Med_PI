@@ -18,7 +18,7 @@ Build: `dotnet build` passes with 0 warnings (warnings are errors). Tests: 51 Co
 | M9 Grossistes | Done | Fill rate vs lead time scatter (labels avoid each other), monthly trend, table, most-missing products. |
 | M10 Fiche produit | Done | Drawer from rows, scan and search; expired stock shown apart from stock at risk. |
 | M11 Ctrl+K | Done | Product search, barcode, canned FR/AR/Darija answers labelled "Démo". |
-| M12 Consistency, tablet, audit, README | Done | Browser pass at 1366×768, 1920×1080 and 768×1024, FR/AR, Jour/Garde. Critique in docs/CRITIQUE.md. |
+| M12 Consistency, tablet, audit, README | Done | Browser pass at 1366×768, 1920×1080 and 768×1024, FR/AR, Jour/Garde. Critique in docs/CRITIQUE.md, technical audit (17/20) in docs/AUDIT.md. |
 
 ## Verified in the browser
 

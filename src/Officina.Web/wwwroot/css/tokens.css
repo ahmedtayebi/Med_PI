@@ -42,12 +42,14 @@
   --rail-ink-2: #A7C2B5;
   --rail-active: #165443;
   --rail-rule: #1F4D3E;
+  --rail-live: #6FD6AE;
   --ink: #141A17;
   --ink-2: #4B5752;
   --ink-3: #66716C;
   --rule: #DCE1DE;
   --rule-2: #C5CCC8;
   --rule-strong: #141A17;
+  --ctl-border: #848E89; /* 3.4:1 on surface: field edges must be visible (WCAG 1.4.11) */
   --accent: #0B6B4F;
   --accent-hover: #08573F;
   --accent-press: #064530;
@@ -62,6 +64,7 @@
   --src-claims-tint: #E1E9F3;
   --danger: #B42318;
   --danger-tint: #FBE6E4;
+  --danger-ink: #FFFFFF;
   --warning: #8A5A00;
   --warning-tint: #F6ECD6;
   --success: #0B6B4F;
@@ -80,9 +83,9 @@
   --heat-5: #0D4D38;
   /* Sales segments: one green family for medicines, slate for the rest. Never the risk-source hues. */
   --ser-1: #0B6B4F;
-  --ser-2: #6FB597;
+  --ser-2: #55A080;
   --ser-3: #3D4A45;
-  --ser-4: #A9B4AF;
+  --ser-4: #8A948F;
   color-scheme: light;
 
   /* ---------- type ---------- */
@@ -147,6 +150,7 @@
   --rule: #22312B;
   --rule-2: #2E4038;
   --rule-strong: #A8B6AF;
+  --ctl-border: #647A70;
   --accent: #54C79B;
   --accent-hover: #6FD6AE;
   --accent-press: #3FAF85;
@@ -161,6 +165,7 @@
   --src-claims-tint: #1C2A3D;
   --danger: #F08A80;
   --danger-tint: #3A1F1C;
+  --danger-ink: #2A0D0A;
   --warning: #DDB25A;
   --warning-tint: #34291A;
   --success: #54C79B;

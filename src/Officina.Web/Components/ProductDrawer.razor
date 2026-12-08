@@ -103,7 +103,7 @@
                 </section>
 
                 <section class="drawer__section">
-                    <ChartFrame Id="drawer-hist" Title="@L["drw.history"]" Summary="@HistorySummary">
+                    <ChartFrame Id="drawer-hist" Level="3" Title="@L["drw.history"]" Summary="@HistorySummary">
                         <ChildContent>
                             <ColumnChart Values="_months.Select(m => (double)m.Units).ToList()"
                                          Labels="_months.Select(m => L.Month(m.Month, shortForm: true)).ToList()"

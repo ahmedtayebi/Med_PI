@@ -4,7 +4,14 @@
 <figure class="cf @Class" aria-labelledby="@($"{Id}-t")">
     <div class="cf__head">
         <div class="cf__titles">
-            <h3 id="@($"{Id}-t")" class="cf__title">@Title</h3>
+            @if (Level == 3)
+            {
+                <h3 id="@($"{Id}-t")" class="cf__title">@Title</h3>
+            }
+            else
+            {
+                <h2 id="@($"{Id}-t")" class="cf__title">@Title</h2>
+            }
             @if (!string.IsNullOrEmpty(Summary))
             {
                 <p class="cf__summary" id="@($"{Id}-s")">@Summary</p>
@@ -47,6 +54,9 @@
     /// <summary>True when the drawing holds focusable marks (then it is a group, not an image).</summary>
     [Parameter] public bool Interactive { get; set; }
     [Parameter] public string? Class { get; set; }
+
+    /// <summary>Heading level of the title: 2 on a page (under its h1), 3 inside the product drawer.</summary>
+    [Parameter] public int Level { get; set; } = 2;
 
     private bool _showTable;
 }
